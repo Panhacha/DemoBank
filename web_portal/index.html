@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Demo Bank Web Portal — QR Sign In</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="portal-shell">
+      <div class="demo-banner">
+        DEMO SIMULATION ONLY — Fake balances &amp; educational project
+      </div>
+
+      <section class="card">
+        <header class="brand-header">
+          <div class="brand-logo">
+            <div class="brand-mark">DB</div>
+            <div>
+              <div class="brand-title">Demo Bank Web</div>
+              <div class="brand-subtitle">Instant QR Portal Sign-In</div>
+            </div>
+          </div>
+          <button id="toggleConfigBtn" class="icon-btn" type="button">
+            Supabase Config
+          </button>
+        </header>
+
+        <div id="errorBanner" class="error-banner hidden"></div>
+
+        <!-- Pending / Expired QR Stage -->
+        <div id="qrView" class="qr-stage">
+          <div id="statusPill" class="status-pill">
+            <span class="status-dot"></span>
+            <span id="statusText">Initializing QR session...</span>
+          </div>
+
+          <h1 class="headline">Sign in with Demo Bank App</h1>
+          <p class="subcopy">
+            Open the Demo Bank mobile app, tap <strong>Scan QR</strong> (or
+            Settings &rarr; <strong>Web Portal QR Login</strong>), and approve
+            this browser session.
+          </p>
+
+          <div class="qr-frame">
+            <canvas id="qrCanvas" width="220" height="220"></canvas>
+            <div id="qrExpiredOverlay" class="qr-overlay hidden">
+              <p style="font-weight: 600; font-size: 14px">QR Code Expired</p>
+              <button id="overlayRefreshBtn" class="btn btn-primary" type="button">
+                Generate New QR
+              </button>
+            </div>
+          </div>
+
+          <div class="timer-row">
+            <span>Expires in</span>
+            <span id="countdownText" class="timer-value">02:00</span>
+          </div>
+
+          <div class="payload-box">
+            <code id="payloadText" class="payload-text">demobank://qr-login?token=...</code>
+            <button id="copyPayloadBtn" class="btn btn-secondary btn-small" type="button">
+              Copy
+            </button>
+          </div>
+
+          <div class="btn-row">
+            <button id="refreshQrBtn" class="btn btn-secondary" type="button">
+              Refresh QR
+            </button>
+          </div>
+        </div>
+
+        <!-- Signed In Stage -->
+        <div id="signedInView" class="signed-in-card hidden">
+          <div class="status-pill approved">
+            <span class="status-dot"></span>
+            <span>Session Approved</span>
+          </div>
+
+          <div class="success-badge">&#10003;</div>
+          <h1 id="signedInTitle" class="headline">Signed in</h1>
+          <p class="subcopy">
+            Your mobile device authorized this Demo Bank Web Portal session via
+            Supabase Realtime.
+          </p>
+
+          <div class="session-meta">
+            <div class="meta-row">
+              <span class="meta-label">Account Holder</span>
+              <span id="metaUserName" class="meta-value">-</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">Session Status</span>
+              <span class="meta-value" style="color: var(--success)">Approved</span>
+            </div>
+            <div class="meta-row">
+              <span class="meta-label">Session Token</span>
+              <span id="metaToken" class="meta-value">-</span>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button id="signOutBtn" class="btn btn-primary" type="button">
+              Sign Out &amp; Start New QR
+            </button>
+          </div>
+        </div>
+
+        <!-- Optional Override Config Panel -->
+        <div id="configPanel" class="config-panel hidden">
+          <div class="field">
+            <label for="supabaseUrlInput">Supabase Project URL</label>
+            <input id="supabaseUrlInput" type="url" placeholder="https://xyz.supabase.co" />
+          </div>
+          <div class="field">
+            <label for="supabaseAnonInput">Supabase Anon Key</label>
+            <input id="supabaseAnonInput" type="text" placeholder="eyJ..." />
+          </div>
+          <div class="btn-row">
+            <button id="saveConfigBtn" class="btn btn-primary" type="button">
+              Save &amp; Reconnect
+            </button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Local optional config.js (gitignored) -->
+    <script src="./config.js" onerror="window.__CONFIG_MISSING = true;"></script>
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
+

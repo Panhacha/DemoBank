@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "461704524609",
+    "project_id": "bank-dff9c",
+    "storage_bucket": "bank-dff9c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:461704524609:android:8a75b74f8d2ebd470167c0",
+        "android_client_info": {
+          "package_name": "com.demobank.demo_bank_app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCh318BTACTYary4137DpFHnArOla5l9MU"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

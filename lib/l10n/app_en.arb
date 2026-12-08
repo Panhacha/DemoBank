@@ -1,0 +1,531 @@
+{
+  "@@locale": "en",
+  "appTitle": "Demo Bank",
+  "demoDisclaimerTitle": "Demo Environment Only",
+  "demoDisclaimerBody": "All balances and transactions are simulated in Supabase. KHQR is for demo purposes only and is not connected to Bakong.",
+  "phaseZeroTitle": "Phase 0: Foundation Ready",
+  "phaseZeroSubtitle": "Flutter + Riverpod + GoRouter + Localization + Supabase SQL schema",
+  "languageLabel": "Language",
+  "languageEnglish": "English",
+  "languageKhmer": "ខ្មែរ (Khmer)",
+  "themeLabel": "Theme",
+  "themeSystem": "System",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "supabaseStatusTitle": "Supabase Connection",
+  "supabaseConnected": "Configured and initialized",
+  "supabaseNotConfigured": "Missing SUPABASE_URL or SUPABASE_ANON_KEY. Run with --dart-define-from-file=.env.",
+  "supabaseInitError": "Initialization error: {message}",
+  "@supabaseInitError": {
+    "placeholders": {
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "sampleBalanceLabel": "Demo Starting Balance",
+  "loadingLabel": "Loading...",
+  "emptyStateDefault": "No items available yet.",
+  "errorStateDefault": "Something went wrong.",
+  "retryButton": "Retry",
+  "nextPhaseNotice": "Phase 1 security active. Dashboard, transfers, and KHQR will be enabled in upcoming phases.",
+
+  "loginTitle": "Welcome Back",
+  "loginSubtitle": "Sign in to your Demo Bank account",
+  "registerTitle": "Create Account",
+  "registerSubtitle": "Start with a simulated USD & KHR demo wallet",
+  "fullNameLabel": "Full Name",
+  "phoneLabel": "Phone Number (Optional)",
+  "emailLabel": "Email",
+  "passwordLabel": "Password",
+  "confirmPasswordLabel": "Confirm Password",
+  "signInButton": "Sign In",
+  "createAccountButton": "Create Account",
+  "noAccountPrompt": "Don't have an account?",
+  "haveAccountPrompt": "Already have an account?",
+  "goToRegister": "Register",
+  "goToLogin": "Sign In",
+
+  "validationRequired": "This field is required",
+  "validationInvalidEmail": "Enter a valid email address",
+  "validationPasswordLength": "Password must be at least 6 characters",
+  "validationPasswordMismatch": "Passwords do not match",
+
+  "authErrorInvalidCredentials": "Invalid email or password.",
+  "authErrorEmailNotConfirmed": "Please confirm your email address before signing in.",
+  "authErrorUserAlreadyExists": "An account with this email or phone number already exists.",
+  "authErrorNetwork": "Network error. Please check your connection and try again.",
+  "authErrorPinLocked": "Too many wrong PIN attempts. Please wait 15 minutes before trying again.",
+  "authErrorPinNotSet": "No PIN is configured for this account yet.",
+  "authErrorInvalidPinFormat": "PIN must be exactly 6 digits.",
+  "authErrorWrongPin": "Incorrect PIN. Please try again.",
+  "authErrorNotConfigured": "Supabase is not configured yet. Create .env and run with --dart-define-from-file=.env.",
+  "authErrorUnknown": "Authentication failed. Please try again.",
+  "registerCheckEmailNotice": "Account created. Please check your email to confirm, then sign in.",
+
+  "pinSetupTitle": "Create Your 6-Digit PIN",
+  "pinSetupSubtitle": "Used to unlock the app and authorize transfers",
+  "pinConfirmTitle": "Confirm Your PIN",
+  "pinConfirmSubtitle": "Re-enter the same 6-digit PIN",
+  "pinChangeTitle": "Change PIN",
+  "pinChangeSubtitle": "Enter a new 6-digit PIN",
+  "pinMismatchError": "PINs do not match. Please start again.",
+  "pinSavedSuccess": "PIN updated successfully.",
+
+  "lockScreenTitle": "Unlock Demo Bank",
+  "lockScreenGreeting": "Hello, {name}",
+  "@lockScreenGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "lockScreenEnterPin": "Enter your 6-digit PIN",
+  "biometricPromptReason": "Verify your identity to unlock Demo Bank",
+  "useBiometricsButton": "Use Biometrics",
+  "biometricUnavailableNotice": "Biometrics unavailable. Please use your PIN.",
+
+  "settingsTitle": "Settings",
+  "profileSectionTitle": "Profile",
+  "preferencesSectionTitle": "Preferences",
+  "securitySectionTitle": "Security",
+  "biometricUnlockLabel": "Biometric Unlock",
+  "biometricUnlockSubtitle": "Unlock using fingerprint or Face ID",
+  "biometricNotSupportedSubtitle": "Not supported or not enrolled on this device",
+  "changePinLabel": "Change 6-Digit PIN",
+  "logoutButton": "Sign Out",
+  "logoutConfirmTitle": "Sign Out?",
+  "logoutConfirmMessage": "You will need your email and password to sign back in.",
+  "cancelButton": "Cancel",
+  "signedInAsLabel": "Signed in as {name}",
+  "@signedInAsLabel": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "phaseOneHomeTitle": "Account Ready",
+  "phaseOneHomeSubtitle": "Your session, 6-digit PIN, and biometric lock are active.",
+
+  "dashboardGreeting": "Hello, {name}",
+  "@dashboardGreeting": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "availableBalanceLabel": "Available Balance",
+  "accountNumberLabel": "Account {accountNo}",
+  "@accountNumberLabel": {
+    "placeholders": {
+      "accountNo": {
+        "type": "String"
+      }
+    }
+  },
+  "accountNumberCopied": "Account number copied",
+  "hideBalanceTooltip": "Hide balance",
+  "showBalanceTooltip": "Show balance",
+  "noAccountsEmpty": "No accounts found for this profile.",
+  "accountsLoadError": "Could not load your accounts.",
+  "quickActionsTitle": "Quick Actions",
+  "yourCardTitle": "Your Card",
+  "actionTransfer": "Transfer",
+  "actionScanQr": "Scan QR",
+  "actionReceive": "Receive",
+  "actionMore": "More",
+  "actionComingSoon": "{feature} will be enabled in the next phase.",
+  "@actionComingSoon": {
+    "placeholders": {
+      "feature": {
+        "type": "String"
+      }
+    }
+  },
+  "recentTransactionsTitle": "Recent Transactions",
+  "recentTransactionsEmpty": "No transactions yet for this account.",
+  "recentTransactionsError": "Could not load recent transactions.",
+  "txTypeTransfer": "Transfer",
+  "txTypeQrPayment": "KHQR Payment",
+  "txStatusFailed": "Failed",
+
+  "transferTitle": "Transfer Money",
+  "fromAccountLabel": "From Account",
+  "toAccountLabel": "Recipient Account Number",
+  "toAccountHint": "9-digit account number",
+  "lookupRecipientButton": "Verify",
+  "recipientVerifiedLabel": "Verified Recipient",
+  "recipientNotFoundError": "Account not found. Check the 9-digit number.",
+  "currencyMismatchError": "Currency mismatch: recipient account is {currency}.",
+  "@currencyMismatchError": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "sameAccountError": "Cannot transfer to the same account.",
+  "amountLabel": "Amount",
+  "noteLabel": "Note (Optional)",
+  "noteHint": "Lunch, rent, etc.",
+  "reviewTransferButton": "Review Transfer",
+  "reviewTransferTitle": "Confirm Transfer",
+  "confirmAndSendButton": "Confirm & Send",
+  "authorizeTransferTitle": "Authorize Transfer",
+  "authorizeTransferSubtitle": "Enter your 6-digit PIN to confirm sending {amount}",
+  "@authorizeTransferSubtitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "saveToContactsLabel": "Save recipient to contacts",
+  "savedContactsTitle": "Saved Contacts",
+  "savedContactsEmpty": "No saved contacts yet.",
+  "addContactTitle": "Add Contact",
+  "contactNameLabel": "Contact Name",
+  "saveButton": "Save",
+  "deleteContactTooltip": "Delete contact",
+  "contactSavedNotice": "Contact saved",
+
+  "transferErrorInsufficientFunds": "Insufficient balance in selected account.",
+  "transferErrorInvalidAmount": "Enter a valid positive amount (up to 2 decimals).",
+  "transferErrorAccountNotFound": "Source or recipient account was not found.",
+  "transferErrorInvalidPin": "Incorrect PIN. Transfer was cancelled.",
+  "transferErrorCurrencyMismatch": "Accounts must use the same currency.",
+  "transferErrorSameAccount": "Cannot transfer to the same account.",
+  "transferErrorUnknown": "Transfer failed. Please try again.",
+
+  "receiptTitle": "Transfer Successful",
+  "receiptSubtitle": "Your transfer has been completed",
+  "receiptReferenceLabel": "Reference ID",
+  "receiptRecipientLabel": "Recipient",
+  "receiptToAccountLabel": "To Account",
+  "receiptFromAccountLabel": "From Account",
+  "receiptDateLabel": "Date & Time",
+  "receiptNoteLabel": "Note",
+  "shareReceiptButton": "Share Receipt",
+  "copyReceiptButton": "Copy Summary",
+  "receiptCopiedNotice": "Receipt summary copied",
+  "doneButton": "Done",
+  "validationAccountNo": "Enter a 9-digit account number",
+  "validationInvalidAmount": "Enter a valid amount greater than 0",
+
+  "receiveQrTitle": "My KHQR",
+  "receiveQrSubtitle": "Scan to pay into your Demo Bank wallet",
+  "optionalAmountLabel": "Request Amount (Optional)",
+  "staticQrBadge": "Static KHQR (Any Amount)",
+  "dynamicQrBadge": "Dynamic KHQR (Fixed Amount)",
+  "copyPayloadButton": "Copy KHQR Code",
+  "sharePayloadButton": "Share KHQR",
+  "payloadCopiedNotice": "KHQR payload copied",
+  "scanQrTitle": "Scan KHQR",
+  "scanQrInstruction": "Align an internal Demo Bank KHQR code inside the frame",
+  "pasteQrButton": "Paste KHQR",
+  "pasteQrDialogTitle": "Paste KHQR Payload",
+  "pasteQrHint": "Paste EMVCo KHQR string",
+  "toggleTorchTooltip": "Toggle flashlight",
+  "qrPayConfirmTitle": "KHQR Payment",
+  "qrPayButton": "Pay Now",
+  "qrFixedAmountNote": "Amount locked by dynamic KHQR",
+  "qrErrorInvalidFormat": "Not a valid Demo Bank KHQR code.",
+  "qrErrorInvalidChecksum": "KHQR checksum verification failed.",
+  "qrErrorUnsupportedCurrency": "Unsupported KHQR currency.",
+  "qrErrorNoMatchingAccount": "You do not have a {currency} wallet to pay this KHQR.",
+  "@qrErrorNoMatchingAccount": {
+    "placeholders": {
+      "currency": {
+        "type": "String"
+      }
+    }
+  },
+  "qrScannerCameraError": "Camera unavailable. You can paste a KHQR code below.",
+
+  "qrLoginApproveTitle": "Approve Web Portal Login?",
+  "qrLoginApproveSubtitle": "Sign in to Demo Bank Web Portal as {name}.",
+  "@qrLoginApproveSubtitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "qrLoginTokenLabel": "Session Token",
+  "qrLoginApproveButton": "Approve Login",
+  "qrLoginSuccessTitle": "Web Portal Approved",
+  "qrLoginSuccessSubtitle": "The Demo Bank Web Portal is now signed in.",
+  "qrLoginErrorNotFound": "QR login session was not found.",
+  "qrLoginErrorExpired": "This QR login code has expired. Refresh it on the web portal.",
+  "qrLoginErrorAlreadyApproved": "This QR login code has already been used.",
+  "webPortalLoginLabel": "Web Portal QR Login",
+  "webPortalLoginSubtitle": "Scan the QR code on the web portal to sign in",
+
+  "historyTitle": "Transaction History",
+  "searchTransactionsHint": "Search by note, account, amount...",
+  "filterAll": "All",
+  "filterToday": "Today",
+  "filterThisWeek": "This Week",
+  "filterThisMonth": "This Month",
+  "filterCustom": "Custom",
+  "filterTypeLabel": "Type",
+  "filterCurrencyLabel": "Currency",
+  "filterDateRangeLabel": "Date Range",
+  "noMatchingTransactions": "No transactions match your search.",
+  "clearFiltersButton": "Reset Filters",
+  "seeAllTransactions": "See All",
+
+  "transactionDetailTitle": "Transaction Details",
+  "transactionIdLabel": "Transaction ID",
+  "fromAccountLabel": "From Account",
+  "toAccountLabel": "To Account",
+  "transactionTypeLabel": "Type",
+  "transactionStatusLabel": "Status",
+  "transactionTimeLabel": "Time",
+  "transactionNoteLabel": "Note",
+  "copyIdTooltip": "Copy ID",
+  "idCopiedNotice": "Transaction ID copied",
+  "typeTransfer": "Transfer",
+  "typeQrPayment": "QR Payment",
+  "statusSuccess": "Success",
+  "statusFailed": "Failed",
+
+  "analyticsTitle": "Spending & Analytics",
+  "spendingSummaryTitle": "Spending Breakdown",
+  "totalSpentLabel": "Total Spent",
+  "totalReceivedLabel": "Total Received",
+  "netBalanceLabel": "Net Change",
+  "monthlyOverviewLabel": "Monthly Activity",
+  "dailyOverviewLabel": "Daily Activity",
+  "noSpendingData": "No transactions recorded for this period.",
+  "periodThisMonth": "This Month",
+  "periodLast3Months": "Last 3 Months",
+  "periodAllTime": "All Time",
+
+  "notificationsTitle": "Notifications",
+  "noNotificationsEmpty": "No notifications yet.",
+  "markAllAsRead": "Mark all as read",
+  "notificationTransferReceived": "Money Received",
+  "incomingTransferNotice": "Received {amount} from {account}",
+  "@incomingTransferNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "account": {
+        "type": "String"
+      }
+    }
+  },
+
+  "paymentHubTitle": "Payments & Services",
+  "servicesTitle": "Services",
+  "serviceMobileTopUp": "Mobile Top-Up",
+  "serviceElectricity": "Electricity (EDC)",
+  "serviceWater": "Water (PPWSA)",
+  "serviceInternet": "Internet & Wifi",
+  "phoneTopUpTitle": "Mobile Top-Up",
+  "phoneTopUpSubtitle": "Instant mobile balance reload",
+  "selectOperatorLabel": "Select Operator",
+  "phoneNumberLabel": "Phone Number",
+  "selectAmountLabel": "Select Amount",
+  "topUpSuccessTitle": "Top-Up Successful",
+  "topUpSuccessSubtitle": "Your mobile reload has been processed",
+  "topUpButton": "Top-Up Now",
+  "billPaymentTitle": "Bill Payments",
+  "billPaymentSubtitle": "Pay utilities, water, electricity & internet",
+  "selectBillerLabel": "Select Biller",
+  "billReferenceLabel": "Consumer / Account ID",
+  "billReferenceHint": "e.g. MTR-98213",
+  "billPaySuccessTitle": "Bill Paid Successfully",
+  "billPaySuccessSubtitle": "Your payment has been completed",
+  "payBillButton": "Pay Bill",
+  "authorizePaymentTitle": "Authorize Payment",
+  "authorizePaymentSubtitle": "Enter your 6-digit PIN to pay {amount} for {biller}",
+  "@authorizePaymentSubtitle": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      },
+      "biller": {
+        "type": "String"
+      }
+    }
+  },
+  "validationPhone": "Enter a valid phone number",
+  "validationBillReference": "Enter a valid consumer / bill ID",
+  "profileTitle": "User Profile",
+  "editNameTitle": "Personal Details",
+  "saveProfileButton": "Save Profile",
+  "profileUpdatedSuccess": "Profile updated successfully",
+  "memberSinceLabel": "Member Since",
+  "securitySettingsTitle": "Security Settings",
+  "pinStatusSet": "6-Digit Security PIN (Active)",
+  "biometricStatusLabel": "Biometric Authentication",
+  "phoneOrEmailLabel": "Phone Number or Email",
+  "accountsTitle": "My Accounts",
+  "openAccountTitle": "Open New Account",
+  "openAccountSubtitle": "Select your account type and currency",
+  "accountTypeLabel": "Account Type",
+  "accountTypeSavings": "Savings",
+  "accountTypeCurrent": "Current",
+  "accountTypeFixed": "Fixed Deposit",
+  "accountCurrencyLabel": "Currency",
+  "accountNicknameLabel": "Account Nickname (Optional)",
+  "accountNicknameHint": "e.g. Vacation Fund, Shopping",
+  "openAccountSubmitButton": "Open Account Now",
+  "openAccountSuccess": "Account created successfully",
+  "accountDetailTitle": "Account Details",
+  "accountStatusActive": "Active",
+  "accountStatusFrozen": "Frozen",
+  "accountStatusClosed": "Closed",
+  "primaryAccountBadge": "Primary",
+  "setPrimaryAccountButton": "Set as Primary Account",
+  "setPrimaryAccountSuccess": "Primary account updated",
+  "editNicknameButton": "Edit Nickname",
+  "editNicknameTitle": "Edit Account Nickname",
+  "nicknameUpdatedSuccess": "Nickname updated successfully",
+  "freezeAccountButton": "Freeze Account",
+  "freezeAccountConfirmTitle": "Freeze Account?",
+  "freezeAccountConfirmMessage": "Enter your 6-digit PIN to freeze this account. Outgoing transactions will be paused.",
+  "accountFrozenSuccess": "Account has been frozen",
+  "unfreezeAccountButton": "Unfreeze Account",
+  "unfreezeAccountConfirmTitle": "Unfreeze Account?",
+  "unfreezeAccountConfirmMessage": "Enter your 6-digit PIN to restore normal account operations.",
+  "accountUnfrozenSuccess": "Account has been unfrozen",
+  "closeAccountButton": "Close Account",
+  "closeAccountConfirmTitle": "Close Account?",
+  "closeAccountConfirmMessage": "Enter your 6-digit PIN to close this account permanently. This action cannot be undone.",
+  "accountClosedSuccess": "Account has been closed",
+  "accountErrorPositiveBalance": "Cannot close account with remaining balance. Please transfer out all funds first.",
+  "accountErrorAlreadyClosed": "This account is already closed.",
+  "accountErrorNotActive": "Account is not in active state.",
+  "accountErrorNotFrozen": "Account is not in frozen state.",
+  "accountErrorNotFound": "Account was not found.",
+  "accountErrorUnknown": "Account operation failed. Please try again.",
+  "openedOnLabel": "Opened On",
+  "accountSummaryTitle": "Account Summary",
+  "accountNumberTitle": "Account Number",
+  "noAccountsTitle": "No Accounts Found",
+  "totalBalanceTitle": "Total Balance",
+  "currentBalanceLabel": "Current Balance",
+  "totalUsdLabel": "Total USD",
+  "totalKhrLabel": "Total KHR",
+  "monthlySummaryTitle": "Monthly Summary",
+  "incomeLabel": "Income",
+  "expenseLabel": "Expense",
+  "netBalanceLabel": "Net Flow",
+  "weekLabel": "Week {week}",
+  "@weekLabel": {
+    "placeholders": {
+      "week": {
+        "type": "int"
+      }
+    }
+  },
+  "holdBalanceNotice": "Held: {amount}",
+  "@holdBalanceNotice": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "typeDeposit": "Deposit",
+  "typeWithdraw": "Withdrawal",
+  "typePayment": "Payment",
+  "typeFee": "Bank Fee",
+  "typeTransferIn": "Transfer In",
+  "typeTransferOut": "Transfer Out",
+  "statusPending": "Pending",
+  "groupToday": "Today",
+  "groupYesterday": "Yesterday",
+  "filterBottomSheetTitle": "Filter Transactions",
+  "filterStatusLabel": "Status",
+  "filterDateRangeLabel": "Date Range",
+  "filterAccountLabel": "Account",
+  "filterAmountRangeLabel": "Amount Range",
+  "minAmountLabel": "Min Amount",
+  "maxAmountLabel": "Max Amount",
+  "applyFiltersButton": "Apply Filters",
+  "resetFiltersButton": "Reset Filters",
+  "mockActionsTitle": "Demo Simulation",
+  "mockDepositButton": "Mock Deposit",
+  "mockTransferButton": "Mock Transfer",
+  "mockDepositSuccess": "Demo deposit successful",
+  "mockTransferSuccess": "Demo transfer generated successfully",
+  "counterpartyLabel": "Counterparty",
+  "referenceLabel": "Reference",
+  "balanceAfterLabel": "Balance After",
+  "downloadPdfReceipt": "Save / Print PDF",
+  "shareReceiptText": "Share Receipt",
+  "enterDepositAmount": "Deposit amount",
+  "enterTransferAmount": "Transfer amount",
+  "recipientAccount": "Recipient Account",
+  "recipientName": "Recipient Name",
+  "filterCustomRange": "Custom Range",
+  "promotionsTitle": "Promotions & Services",
+  "promoFixedDepositTag": "Up to 7.5% p.a.",
+  "promoFixedDepositTitle": "High-Yield Fixed Deposit",
+  "promoFixedDepositSubtitle": "Grow your wealth with guaranteed high returns",
+  "promoFixedDepositAction": "Open Now",
+  "promoVirtualCardTag": "Virtual Mastercard",
+  "promoVirtualCardTitle": "Safe Online Shopping",
+  "promoVirtualCardSubtitle": "Instant issuance with freeze & security controls",
+  "promoVirtualCardAction": "View Cards",
+  "promoKhqrTag": "National KHQR",
+  "promoKhqrTitle": "Instant QR Payments",
+  "promoKhqrSubtitle": "Zero fee, fast and secure at over 1.5M merchants",
+  "promoKhqrAction": "Scan QR",
+  "personalInfoLink": "Personal Info ›",
+  "bankingServicesTitle": "Banking Services",
+  "serviceBillPayment": "Bill Payment",
+  "serviceBillPaymentSubtitle": "Utilities & services",
+  "serviceTransfer": "Transfer",
+  "serviceTransferSubtitle": "Instant & zero fee",
+  "serviceCards": "Cards",
+  "serviceTopUp": "Phone Top-up",
+  "serviceQrPay": "QR Payment",
+  "serviceDeposits": "Deposits",
+  "serviceLoans": "Loans",
+  "serviceQuickCash": "Quick Cash",
+  "exchangeRateTitle": "Exchange Rates",
+  "exchangeRatePill": "1 USD = 4,115 KHR",
+  "myPointsTitle": "My Rewards Points",
+  "myPointsPill": "1,250 pts",
+  "quickLoanTitle": "Quick Cash Loan",
+  "quickLoanSubtitle": "Instant loan approval with immediate disbursement",
+  "loanAmountLabel": "Loan Amount",
+  "loanTenureLabel": "Tenure (Months)",
+  "loanMonthlyPaymentLabel": "Estimated Monthly Payment",
+  "loanInterestRateLabel": "Interest Rate",
+  "loanDisburseAccount": "Disburse To Account",
+  "applyLoanButton": "Apply & Disburse Now",
+  "loanSuccessMessage": "Loan disbursed successfully into your account!",
+  "cardlessCashTitle": "Cardless Quick Cash",
+  "cardlessCashSubtitle": "Withdraw cash at any Demo Bank ATM without a card",
+  "cashCodeLabel": "ATM Cash Code",
+  "cashCodeExpiresNotice": "Code valid for 15 minutes",
+  "cashWithdrawalStep1": "Go to any Demo Bank ATM",
+  "cashWithdrawalStep2": "Select 'Cardless Cash' on the ATM screen",
+  "cashWithdrawalStep3": "Scan the QR code or enter this 6-digit code + your PIN",
+  "simulateAtmCashOut": "Simulate ATM Cash Out",
+  "cashOutSuccessMessage": "Cash withdrawn successfully from ATM!",
+  "cardsManagementTitle": "Cards & Security",
+  "cardsManagementSubtitle": "Manage your Virtual Mastercard and Debit controls",
+  "cardFreezeToggle": "Freeze Card",
+  "cardOnlineShoppingToggle": "Online Shopping",
+  "cardContactlessToggle": "Contactless Payments",
+  "cardDailyLimit": "Daily Spending Limit",
+  "showCardDetails": "Show Card Details",
+  "hideCardDetails": "Hide Card Details",
+  "fixedDepositTitle": "Fixed Deposit Hub",
+  "fixedDepositSubtitle": "Earn up to 7.5% per annum with guaranteed returns",
+  "openDepositButton": "Open Fixed Deposit",
+  "calculateInterest": "Calculate Returns",
+  "maturityDateLabel": "Maturity Date",
+  "projectedInterestLabel": "Projected Earnings"
+}
