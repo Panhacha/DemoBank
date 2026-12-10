@@ -3,6 +3,7 @@ import 'package:demo_bank_app/core/constants/supabase_status.dart';
 import 'package:demo_bank_app/core/router/app_router.dart';
 import 'package:demo_bank_app/core/security/secure_supabase_local_storage.dart';
 import 'package:demo_bank_app/core/theme/app_theme.dart';
+import 'package:demo_bank_app/core/widgets/app_wave_background.dart';
 import 'package:demo_bank_app/features/auth/presentation/auth_providers.dart';
 import 'package:demo_bank_app/features/notifications/data/push_notification_service.dart';
 import 'package:demo_bank_app/features/notifications/presentation/in_app_notification_overlay.dart';
@@ -116,13 +117,22 @@ class _DemoBankAppState extends ConsumerState<DemoBankApp>
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       routerConfig: router,
-      builder: (context, child) => AppPrivacyBlurOverlay(
-        child: AppUpdateOverlay(
-          child: InAppNotificationOverlay(
-            child: child ?? const SizedBox.shrink(),
+      builder: (context, child) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        final content = AppPrivacyBlurOverlay(
+          child: AppUpdateOverlay(
+            child: InAppNotificationOverlay(
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
-        ),
-      ),
+        );
+        if (!isDark) return content;
+        return Theme(
+          data: theme.copyWith(scaffoldBackgroundColor: Colors.transparent),
+          child: AppWaveBackground(child: content),
+        );
+      },
     );
   }
 }

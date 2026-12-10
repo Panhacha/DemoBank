@@ -1,5 +1,5 @@
-import 'package:demo_bank_app/core/theme/glass_container.dart';
 import 'package:demo_bank_app/core/utils/money.dart';
+import 'package:demo_bank_app/core/widgets/apple_ui.dart';
 import 'package:demo_bank_app/features/dashboard/domain/bank_account.dart';
 import 'package:demo_bank_app/features/dashboard/presentation/dashboard_providers.dart';
 import 'package:demo_bank_app/features/notifications/domain/alert_rule.dart';
@@ -25,154 +25,144 @@ class AlertRulesScreen extends ConsumerWidget {
     final rulesAsync = ref.watch(alertRulesProvider);
 
     return Scaffold(
+      backgroundColor: AppleColors.scaffoldBg(context),
       appBar: AppBar(
-        title: Text(
-          isKm ? 'ការកំណត់ការជូនដំណឹងសមតុល្យ' : 'Balance & Spend Alerts',
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        titleSpacing: 4,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            isKm ? 'ការកំណត់ការជូនដំណឹងសមតុល្យ' : 'Balance & Spend Alerts',
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.2,
+            ),
+          ),
         ),
       ),
-      body: rulesAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (err, _) {
-          final failure = err is NotificationFailure
-              ? err
-              : const NotificationFailure(NotificationFailureCode.unknown);
-          final isOffline = failure.code == NotificationFailureCode.network;
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+      body: SafeArea(
+        bottom: false,
+        child: rulesAsync.when(
+          loading: () =>
+              const Center(child: CircularProgressIndicator.adaptive()),
+          error: (err, _) {
+            final failure = err is NotificationFailure
+                ? err
+                : const NotificationFailure(NotificationFailureCode.unknown);
+            final isOffline = failure.code == NotificationFailureCode.network;
+            return AppleContentUnavailableCard(
+              icon: isOffline
+                  ? Icons.wifi_off_rounded
+                  : Icons.error_outline_rounded,
+              accentColor: isOffline ? AppleColors.orange : AppleColors.red,
+              title: isOffline
+                  ? (isKm ? 'គ្មានការភ្ជាប់អ៊ីនធឺណិត' : 'You are offline')
+                  : (isKm ? 'មានបញ្ហាក្នុងការផ្ទុក' : 'Could not load rules'),
+              message: failure.localizedMessage(isKm: isKm),
+              actionLabel: isKm ? 'ព្យាយាមម្តងទៀត' : 'Try again',
+              actionIcon: Icons.refresh_rounded,
+              onAction: () => ref.read(alertRulesProvider.notifier).refresh(),
+            );
+          },
+          data: (rules) {
+            final accounts =
+                accountsAsync.asData?.value ?? const <BankAccount>[];
+
+            return RefreshIndicator(
+              color: AppleColors.blue,
+              onRefresh: () => ref.read(alertRulesProvider.notifier).refresh(),
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
                 children: [
-                  Icon(
-                    isOffline
-                        ? Icons.wifi_off_rounded
-                        : Icons.error_outline_rounded,
-                    size: 52,
-                    color: isOffline
-                        ? const Color(0xFFF59E0B)
-                        : const Color(0xFFEF4444),
+                  AppleSectionHeader(
+                    isKm
+                        ? 'ការជូនដំណឹងសមតុល្យទាបតាមគណនី'
+                        : 'Low Balance Alerts (Per Account)',
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    isOffline
-                        ? (isKm ? 'គ្មានការភ្ជាប់អ៊ីនធឺណិត' : 'You are offline')
-                        : (isKm ? 'មានបញ្ហាក្នុងការផ្ទុក' : 'Could not load rules'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    failure.localizedMessage(isKm: isKm),
-                    textAlign: TextAlign.center,
-                    style: theme.textTheme.bodySmall,
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton.icon(
-                    onPressed: () =>
-                        ref.read(alertRulesProvider.notifier).refresh(),
-                    icon: const Icon(Icons.refresh_rounded, size: 18),
-                    label: Text(isKm ? 'ព្យាយាមម្តងទៀត' : 'Try again'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
-        data: (rules) {
-          final accounts = accountsAsync.asData?.value ?? const <BankAccount>[];
-
-          return RefreshIndicator(
-            onRefresh: () => ref.read(alertRulesProvider.notifier).refresh(),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
-              children: [
-                Text(
-                  isKm
-                      ? 'ការជូនដំណឹងសមតុល្យទាបតាមគណនី'
-                      : 'Low Balance Alerts (Per Account)',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  isKm
-                      ? 'ជូនដំណឹងតែ 1 ដងពេលសមតុល្យធ្លាក់ក្រោមកម្រិត ហើយត្រៀមម្តងទៀតតែពេលបញ្ចូលប្រាក់លើសកម្រិតបម្រុងវិញ។'
-                      : 'Fires once when balance crosses below your threshold, and re-arms only after recovering above the hysteresis buffer.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: isDark ? Colors.white60 : Colors.black54,
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                if (accounts.isEmpty)
-                  GlassContainer(
-                    borderRadius: 18,
-                    padding: const EdgeInsets.all(20),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
                     child: Text(
                       isKm
-                          ? 'មិនទាន់មានគណនីសម្រាប់កំណត់ការជូនដំណឹងទេ។'
-                          : 'No accounts available to configure alerts yet.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium,
+                          ? 'ជូនដំណឹងតែ 1 ដងពេលសមតុល្យធ្លាក់ក្រោមកម្រិត ហើយត្រៀមម្តងទៀតតែពេលបញ្ចូលប្រាក់លើសកម្រិតបម្រុងវិញ។'
+                          : 'Fires once when balance crosses below your threshold, and re-arms only after recovering above the hysteresis buffer.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppleColors.secondaryText(context),
+                      ),
                     ),
-                  )
-                else
-                  for (final account in accounts) ...[
-                    _LowBalanceAccountCard(
-                      account: account,
+                  ),
+
+                  if (accounts.isEmpty)
+                    AppleGroupedCard(
+                      blur: isDark,
+                      borderRadius: 18,
+                      padding: const EdgeInsets.all(20),
+                      child: Text(
+                        isKm
+                            ? 'មិនទាន់មានគណនីសម្រាប់កំណត់ការជូនដំណឹងទេ។'
+                            : 'No accounts available to configure alerts yet.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                    )
+                  else
+                    for (final account in accounts) ...[
+                      _LowBalanceAccountCard(
+                        account: account,
+                        existingRule: rules
+                            .where(
+                              (r) =>
+                                  r.type == AlertRuleType.lowBalance &&
+                                  r.accountId == account.id,
+                            )
+                            .firstOrNull,
+                        isKm: isKm,
+                      ),
+                      const SizedBox(height: 12),
+                    ],
+
+                  const SizedBox(height: 14),
+                  AppleSectionHeader(
+                    isKm
+                        ? 'ការជូនដំណឹងប្រតិបត្តិការធំ (ជម្រើសបន្ថែម)'
+                        : 'Large Transaction Alerts (Optional)',
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 4),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                    child: Text(
+                      isKm
+                          ? 'ជូនដំណឹងភ្លាមៗរាល់ពេលមានប្រតិបត្តិការចេញលើសកម្រិតដែលបានកំណត់។'
+                          : 'Get notified immediately whenever a single outgoing transaction exceeds your limit.',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: AppleColors.secondaryText(context),
+                      ),
+                    ),
+                  ),
+
+                  for (final curr in const [CurrencyCode.usd, CurrencyCode.khr]) ...[
+                    _LargeTxRuleCard(
+                      currency: curr,
                       existingRule: rules
                           .where(
                             (r) =>
-                                r.type == AlertRuleType.lowBalance &&
-                                r.accountId == account.id,
+                                r.type == AlertRuleType.largeTransaction &&
+                                r.accountId == null &&
+                                r.currency == curr,
                           )
                           .firstOrNull,
                       isKm: isKm,
                     ),
                     const SizedBox(height: 12),
                   ],
-
-                const SizedBox(height: 14),
-                Text(
-                  isKm
-                      ? 'ការជូនដំណឹងប្រតិបត្តិការធំ (ជម្រើសបន្ថែម)'
-                      : 'Large Transaction Alerts (Optional)',
-                  style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  isKm
-                      ? 'ជូនដំណឹងភ្លាមៗរាល់ពេលមានប្រតិបត្តិការចេញលើសកម្រិតដែលបានកំណត់។'
-                      : 'Get notified immediately whenever a single outgoing transaction exceeds your limit.',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: isDark ? Colors.white60 : Colors.black54,
-                  ),
-                ),
-                const SizedBox(height: 12),
-
-                for (final curr in const [CurrencyCode.usd, CurrencyCode.khr]) ...[
-                  _LargeTxRuleCard(
-                    currency: curr,
-                    existingRule: rules
-                        .where(
-                          (r) =>
-                              r.type == AlertRuleType.largeTransaction &&
-                              r.accountId == null &&
-                              r.currency == curr,
-                        )
-                        .firstOrNull,
-                    isKm: isKm,
-                  ),
-                  const SizedBox(height: 12),
                 ],
-              ],
-            ),
-          );
-        },
+              ),
+            );
+          },
+        ),
       ),
     );
   }
@@ -304,7 +294,8 @@ class _LowBalanceAccountCardState
     final thresholdFormatted =
         TransactionAlertRules.formatMinorAmount(_thresholdMinor, curr.code);
 
-    return GlassContainer(
+    return AppleGroupedCard(
+      blur: isDark,
       borderRadius: 20,
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -312,6 +303,12 @@ class _LowBalanceAccountCardState
         children: [
           Row(
             children: [
+              const AppleIconBadge(
+                icon: Icons.account_balance_wallet_rounded,
+                color: AppleColors.orange,
+                size: 34,
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,34 +325,38 @@ class _LowBalanceAccountCardState
                     Text(
                       '${curr.code} • •••• $last4',
                       style: theme.textTheme.labelSmall?.copyWith(
-                        color: isDark ? Colors.white60 : Colors.black54,
+                        color: AppleColors.secondaryText(context),
                       ),
                     ),
                   ],
                 ),
               ),
-              Switch(
+              Switch.adaptive(
                 key: ValueKey('low-bal-switch-${widget.account.id}'),
+                activeTrackColor: AppleColors.green,
                 value: _enabled,
                 onChanged: (v) => setState(() => _enabled = v),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
+          const AppleHairlineDivider(),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
                 child: Text(
                   widget.isKm ? 'កម្រិតជូនដំណឹង' : 'Alert threshold',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: isDark ? Colors.white70 : Colors.black54,
+                    color: AppleColors.secondaryText(context),
                   ),
                 ),
               ),
               Text(
                 thresholdFormatted,
                 style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: AppleColors.tabularNums,
                 ),
               ),
             ],
@@ -365,6 +366,7 @@ class _LowBalanceAccountCardState
             min: _sliderMin,
             max: _sliderMax,
             divisions: _sliderDivisions,
+            activeColor: AppleColors.blue,
             onChanged: (val) =>
                 setState(() => _thresholdMinor = _majorToMinor(val)),
           ),
@@ -378,8 +380,17 @@ class _LowBalanceAccountCardState
                     TransactionAlertRules.formatMinorAmount(preset, curr.code),
                   ),
                   selected: _thresholdMinor == preset,
+                  selectedColor: AppleColors.blue,
+                  labelStyle: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _thresholdMinor == preset
+                        ? Colors.white
+                        : (isDark ? Colors.white70 : Colors.black87),
+                  ),
                   visualDensity: VisualDensity.compact,
                   showCheckmark: false,
+                  shape: const StadiumBorder(),
                   onSelected: (_) => setState(() => _thresholdMinor = preset),
                 ),
             ],
@@ -401,7 +412,7 @@ class _LowBalanceAccountCardState
                   widget.isKm ? 'ឧទាហរណ៍សារជូនដំណឹង' : 'Notification preview',
                   style: theme.textTheme.labelSmall?.copyWith(
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFFF59E0B),
+                    color: AppleColors.orange,
                   ),
                 ),
                 const SizedBox(height: 4),
@@ -420,7 +431,7 @@ class _LowBalanceAccountCardState
                       ? 'ត្រៀមជូនដំណឹងម្តងទៀតពេលសមតុល្យឡើង ≥ $rearmFormatted'
                       : 'Re-arms once balance rises ≥ $rearmFormatted',
                   style: theme.textTheme.labelSmall?.copyWith(
-                    color: isDark ? Colors.white54 : Colors.black45,
+                    color: AppleColors.secondaryText(context),
                   ),
                 ),
               ],
@@ -431,12 +442,18 @@ class _LowBalanceAccountCardState
             alignment: Alignment.centerRight,
             child: FilledButton(
               key: ValueKey('low-bal-save-${widget.account.id}'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppleColors.blue,
+                foregroundColor: Colors.white,
+                shape: const StadiumBorder(),
+                minimumSize: const Size(96, 42),
+              ),
               onPressed: _saving ? null : _save,
               child: _saving
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
+                      child: CircularProgressIndicator.adaptive(strokeWidth: 2),
                     )
                   : Text(widget.isKm ? 'រក្សាទុក' : 'Save rule'),
             ),
@@ -537,7 +554,8 @@ class _LargeTxRuleCardState extends ConsumerState<_LargeTxRuleCard> {
     final formatted =
         TransactionAlertRules.formatMinorAmount(_thresholdMinor, curr.code);
 
-    return GlassContainer(
+    return AppleGroupedCard(
+      blur: isDark,
       borderRadius: 20,
       padding: const EdgeInsets.all(16),
       child: Column(
@@ -545,6 +563,12 @@ class _LargeTxRuleCardState extends ConsumerState<_LargeTxRuleCard> {
         children: [
           Row(
             children: [
+              const AppleIconBadge(
+                icon: Icons.bolt_rounded,
+                color: AppleColors.blue,
+                size: 32,
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   widget.isKm
@@ -555,14 +579,15 @@ class _LargeTxRuleCardState extends ConsumerState<_LargeTxRuleCard> {
                   ),
                 ),
               ),
-              Switch(
+              Switch.adaptive(
                 key: ValueKey('large-tx-switch-${curr.code}'),
+                activeTrackColor: AppleColors.green,
                 value: _enabled,
                 onChanged: (v) => setState(() => _enabled = v),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           Text(
             LowBalanceEvaluator.previewLargeTxText(
               thresholdMinor: _thresholdMinor,
@@ -570,7 +595,7 @@ class _LargeTxRuleCardState extends ConsumerState<_LargeTxRuleCard> {
               isKm: widget.isKm,
             ),
             style: theme.textTheme.bodySmall?.copyWith(
-              color: isDark ? Colors.white70 : Colors.black54,
+              color: AppleColors.secondaryText(context),
             ),
           ),
           const SizedBox(height: 10),
@@ -584,8 +609,17 @@ class _LargeTxRuleCardState extends ConsumerState<_LargeTxRuleCard> {
                     TransactionAlertRules.formatMinorAmount(preset, curr.code),
                   ),
                   selected: _thresholdMinor == preset,
+                  selectedColor: AppleColors.blue,
+                  labelStyle: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: _thresholdMinor == preset
+                        ? Colors.white
+                        : (isDark ? Colors.white70 : Colors.black87),
+                  ),
                   visualDensity: VisualDensity.compact,
                   showCheckmark: false,
+                  shape: const StadiumBorder(),
                   onSelected: (_) => setState(() => _thresholdMinor = preset),
                 ),
             ],
@@ -597,18 +631,25 @@ class _LargeTxRuleCardState extends ConsumerState<_LargeTxRuleCard> {
                 child: Text(
                   formatted,
                   style: theme.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
+                    fontFeatures: AppleColors.tabularNums,
                   ),
                 ),
               ),
               FilledButton(
                 key: ValueKey('large-tx-save-${curr.code}'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: AppleColors.blue,
+                  foregroundColor: Colors.white,
+                  shape: const StadiumBorder(),
+                  minimumSize: const Size(88, 42),
+                ),
                 onPressed: _saving ? null : _save,
                 child: _saving
                     ? const SizedBox(
                         width: 16,
                         height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
+                        child: CircularProgressIndicator.adaptive(strokeWidth: 2),
                       )
                     : Text(widget.isKm ? 'រក្សាទុក' : 'Save'),
               ),

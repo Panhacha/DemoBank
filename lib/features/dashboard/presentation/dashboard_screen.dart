@@ -1,6 +1,7 @@
-import 'dart:ui';
-
+import 'package:demo_bank_app/core/constants/supabase_status.dart';
 import 'package:demo_bank_app/core/router/app_router.dart';
+import 'package:demo_bank_app/core/widgets/app_wave_background.dart';
+import 'package:demo_bank_app/core/widgets/persistent_bottom_nav_shell.dart';
 import 'package:demo_bank_app/features/accounts/presentation/widgets/account_action_pin_sheet.dart';
 import 'package:demo_bank_app/features/auth/presentation/auth_providers.dart';
 import 'package:demo_bank_app/features/dashboard/domain/account_failure.dart';
@@ -14,6 +15,7 @@ import 'package:demo_bank_app/features/dashboard/presentation/widgets/promotions
 import 'package:demo_bank_app/features/dashboard/presentation/widgets/quick_transfer_contacts_row.dart';
 import 'package:demo_bank_app/features/dashboard/presentation/widgets/recent_transactions_section.dart';
 import 'package:demo_bank_app/features/notifications/presentation/notifications_providers.dart';
+import 'package:demo_bank_app/features/profile/presentation/profile_providers.dart';
 import 'package:demo_bank_app/features/security/presentation/device_providers.dart';
 import 'package:demo_bank_app/features/settings/presentation/settings_providers.dart';
 import 'package:demo_bank_app/l10n/app_localizations.dart';
@@ -51,37 +53,20 @@ class DashboardScreen extends ConsumerWidget {
     final greeting = l10n.dashboardGreeting(fullName);
     final initial =
         fullName.isEmpty ? 'D' : fullName.characters.first.toUpperCase();
+    final supabaseReady =
+        ref.watch(supabaseInitStateProvider) is SupabaseInitReady;
+    final avatarUrl = supabaseReady
+        ? ref.watch(customerProfileProvider).asData?.value.avatarUrl
+        : null;
+    final hasShell = PersistentNavShellScope.hasShell(context);
 
-    return Scaffold(
-      extendBody: true,
-      bottomNavigationBar: _FloatingBottomNav(
-        onHomeTap: () {},
-        onAnalyticsTap: () => context.push(AppRoutes.analytics),
-        onTransferTap: () => context.push(AppRoutes.transfer),
-        onSettingsTap: () => context.push(AppRoutes.settings),
-      ),
-      body: DecoratedBox(
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF000000) : null,
-          gradient: isDark
-              ? const RadialGradient(
-                  center: Alignment(0.0, -0.6),
-                  radius: 1.3,
-                  colors: [
-                    Color(0xFF16181F),
-                    Color(0xFF07070A),
-                    Color(0xFF000000),
-                  ],
-                )
-              : null,
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: RefreshIndicator(
+    final dashboardBody = SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
             onRefresh: () => _onRefresh(ref),
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 108),
+              padding: EdgeInsets.fromLTRB(18, 12, 18, hasShell ? 24 : 108),
               children: [
                 // Header: Avatar + Greeting + Top-right action circle
                 Row(
@@ -97,15 +82,21 @@ class DashboardScreen extends ConsumerWidget {
                               backgroundColor: isDark
                                   ? const Color(0xFF1B1C22)
                                   : colorScheme.primaryContainer,
-                              child: Text(
-                                initial,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                  color: isDark
-                                      ? Colors.white
-                                      : colorScheme.onPrimaryContainer,
-                                ),
-                              ),
+                              backgroundImage:
+                                  avatarUrl != null && avatarUrl.isNotEmpty
+                                      ? NetworkImage(avatarUrl)
+                                      : null,
+                              child: (avatarUrl == null || avatarUrl.isEmpty)
+                                  ? Text(
+                                      initial,
+                                      style: theme.textTheme.titleMedium?.copyWith(
+                                        fontWeight: FontWeight.w700,
+                                        color: isDark
+                                            ? Colors.white
+                                            : colorScheme.onPrimaryContainer,
+                                      ),
+                                    )
+                                  : null,
                             ),
                             const SizedBox(width: 12),
                             Expanded(
@@ -273,12 +264,12 @@ class DashboardScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 18),
 
-                // Quick Send / Favorite Contacts row (Cambodian Banking UX)
-                const QuickTransferContactsRow(),
-                const SizedBox(height: 18),
-
                 // 8 Banking Services Grid (Compact 4x2 Quick Actions + Rates/Points)
                 const BankingServicesGrid(),
+                const SizedBox(height: 18),
+
+                // Quick Send / Favorite Contacts row (Cambodian Banking UX)
+                const QuickTransferContactsRow(),
                 const SizedBox(height: 18),
 
                 // Promotions & Services Carousel Banner
@@ -348,8 +339,24 @@ class DashboardScreen extends ConsumerWidget {
               ],
             ),
           ),
-        ),
-      ),
+        );
+
+    return Scaffold(
+      backgroundColor: isDark && hasShell ? Colors.transparent : null,
+      extendBody: !hasShell,
+      bottomNavigationBar: hasShell
+          ? null
+          : FloatingBottomNavCapsule(
+              activeTab: FloatingNavTab.home,
+              onHomeTap: () {},
+              onAnalyticsTap: () => context.push(AppRoutes.analytics),
+              onKhqrTap: () => context.push(AppRoutes.scanQr),
+              onTransferTap: () => context.push(AppRoutes.transfer),
+              onSettingsTap: () => context.push(AppRoutes.settings),
+            ),
+      body: (!hasShell && isDark)
+          ? AppWaveBackground(child: dashboardBody)
+          : dashboardBody,
     );
   }
 
@@ -472,188 +479,6 @@ class DashboardScreen extends ConsumerWidget {
           ),
         );
       },
-    );
-  }
-}
-
-class _FloatingBottomNav extends StatelessWidget {
-  const _FloatingBottomNav({
-    required this.onHomeTap,
-    required this.onAnalyticsTap,
-    required this.onTransferTap,
-    required this.onSettingsTap,
-  });
-
-  final VoidCallback onHomeTap;
-  final VoidCallback onAnalyticsTap;
-  final VoidCallback onTransferTap;
-  final VoidCallback onSettingsTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-    final capsuleBg = isDark
-        ? const Color(0xFF141518).withValues(alpha: 0.78)
-        : theme.colorScheme.surface.withValues(alpha: 0.88);
-
-    return SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(22, 0, 22, 12),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(36),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
-            child: Container(
-              height: 68,
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: capsuleBg,
-                borderRadius: BorderRadius.circular(36),
-                border: Border.all(
-                  color: isDark
-                      ? Colors.white.withValues(alpha: 0.12)
-                      : theme.colorScheme.outlineVariant,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: isDark ? 0.55 : 0.12),
-                    blurRadius: 20,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  _NavOrb(
-                    icon: Icons.home_rounded,
-                    isActive: true,
-                    onTap: onHomeTap,
-                  ),
-                  _NavOrb(
-                    icon: Icons.bar_chart_rounded,
-                    isActive: false,
-                    onTap: onAnalyticsTap,
-                  ),
-                  // Prominent Center KHQR Scan Button (Khmer Mobile Banking standard)
-                  _CenterKhqrButton(
-                    onTap: () => context.push(AppRoutes.scanQr),
-                  ),
-                  _NavOrb(
-                    icon: Icons.swap_horiz_rounded,
-                    isActive: false,
-                    onTap: onTransferTap,
-                  ),
-                  _NavOrb(
-                    icon: Icons.settings_outlined,
-                    isActive: false,
-                    onTap: onSettingsTap,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _NavOrb extends StatelessWidget {
-  const _NavOrb({
-    required this.icon,
-    required this.isActive,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final bool isActive;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
-    return Material(
-      color: Colors.transparent,
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        customBorder: const CircleBorder(),
-        child: Container(
-          width: 54,
-          height: 54,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: isActive
-                ? (isDark ? Colors.white : theme.colorScheme.primary)
-                : (isDark
-                    ? const Color(0xFF1E2026)
-                    : theme.colorScheme.surfaceContainerHighest),
-            border: Border.all(
-              color: isDark
-                  ? (isActive ? Colors.white : Colors.white.withValues(alpha: 0.08))
-                  : Colors.transparent,
-            ),
-          ),
-          child: Icon(
-            icon,
-            size: 24,
-            color: isActive
-                ? (isDark ? Colors.black : Colors.white)
-                : (isDark
-                    ? const Color(0xFF8E8E93)
-                    : theme.colorScheme.onSurfaceVariant),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CenterKhqrButton extends StatelessWidget {
-  const _CenterKhqrButton({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          gradient: const LinearGradient(
-            colors: [Color(0xFFE11D48), Color(0xFFBE123C)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFFE11D48).withAlpha(140),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.35),
-            width: 1.5,
-          ),
-        ),
-        child: const Center(
-          child: Icon(
-            Icons.qr_code_scanner_rounded,
-            color: Colors.white,
-            size: 26,
-          ),
-        ),
-      ),
     );
   }
 }

@@ -545,7 +545,7 @@ void main() {
   );
 
   testWidgets(
-    'ScanQrScreen shows error on invalid pasted KHQR and self-QR',
+    'ScanQrScreen shows error on invalid KHQR and self-QR without Paste or Mode toggle',
     (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1080, 1920);
       tester.view.devicePixelRatio = 1.0;
@@ -569,26 +569,30 @@ void main() {
           transferRepo: transferRepo,
           initialLocation: AppRoutes.scanQr,
           scannerBuilder: (context, onRawPayload) => Center(
-            child: ElevatedButton(
-              onPressed: () => onRawPayload(selfQr),
-              child: const Text('Simulate Self QR'),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ElevatedButton(
+                  onPressed: () => onRawPayload('invalid-qr-string'),
+                  child: const Text('Simulate Invalid QR'),
+                ),
+                ElevatedButton(
+                  onPressed: () => onRawPayload(selfQr),
+                  child: const Text('Simulate Self QR'),
+                ),
+              ],
             ),
           ),
         ),
       );
       await tester.pumpAndSettle();
 
-      // Paste malformed payload.
-      await tester.tap(find.text('Paste KHQR'));
-      await tester.pumpAndSettle();
-      await tester.enterText(
-        find.descendant(
-          of: find.byType(AlertDialog),
-          matching: find.byType(TextField),
-        ),
-        'invalid-qr-string',
-      );
-      await tester.tap(find.text('Verify'));
+      // Paste dialog & Scan/My KHQR mode toggle are removed.
+      expect(find.text('Paste KHQR'), findsNothing);
+      expect(find.text('My KHQR'), findsNothing);
+
+      // Invalid payload -> localized error card.
+      await tester.tap(find.text('Simulate Invalid QR'));
       await tester.pumpAndSettle();
       expect(find.text('Not a valid Demo Bank KHQR code.'), findsOneWidget);
 

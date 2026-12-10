@@ -1,12 +1,9 @@
 package com.demobank.demo_bank_app
 
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
-import android.provider.Settings
 import android.view.WindowManager
-import androidx.core.content.FileProvider
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -47,24 +44,10 @@ class MainActivity : FlutterFragmentActivity() {
                 when (call.method) {
                     "getVersionInfo" -> {
                         try {
-                            val pkgInfo = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                packageManager.getPackageInfo(
-                                    packageName,
-                                    PackageManager.PackageInfoFlags.of(0)
-                                )
-                            } else {
-                                @Suppress("DEPRECATION")
-                                packageManager.getPackageInfo(packageName, 0)
-                            }
-                            val buildNum = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                                pkgInfo.longVersionCode
-                            } else {
-                                @Suppress("DEPRECATION")
-                                pkgInfo.versionCode.toLong()
-                            }
+                            val (versionName, buildNum) = ApkUpdaterHelper.getInstalledVersionInfo(this)
                             result.success(
                                 mapOf(
-                                    "versionName" to (pkgInfo.versionName ?: "1.0.0"),
+                                    "versionName" to versionName,
                                     "buildNumber" to buildNum
                                 )
                             )
@@ -90,15 +73,40 @@ class MainActivity : FlutterFragmentActivity() {
                         }
                     }
                     "canInstallPackages" -> {
-                        val allowed = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            packageManager.canRequestPackageInstalls()
-                        } else {
-                            true
+                        result.success(ApkUpdaterHelper.canInstallPackages(this))
+                    }
+                    "requestInstallPermission" -> {
+                        try {
+                            if (!ApkUpdaterHelper.canInstallPackages(this)) {
+                                ApkUpdaterHelper.openInstallPermissionSettings(this)
+                                result.success(false)
+                            } else {
+                                result.success(true)
+                            }
+                        } catch (e: Exception) {
+                            result.error("PERMISSION_ERROR", e.message, null)
                         }
-                        result.success(allowed)
+                    }
+                    "verifyApk" -> {
+                        val path = call.argument<String>("filePath")?.trim()
+                        val expectedBuild = call.argument<Int>("expectedBuildNumber") ?: -1
+                        if (path.isNullOrEmpty()) {
+                            result.error("INVALID_PATH", "APK path is empty", null)
+                            return@setMethodCallHandler
+                        }
+                        when (val check = ApkUpdaterHelper.verifyApk(this, File(path), expectedBuild)) {
+                            ApkUpdaterHelper.VerifyResult.Ok -> result.success("OK")
+                            is ApkUpdaterHelper.VerifyResult.Invalid -> {
+                                if (check.deleteFile) {
+                                    runCatching { File(path).delete() }
+                                }
+                                result.error(check.code, check.message, null)
+                            }
+                        }
                     }
                     "installApk" -> {
                         val path = call.argument<String>("filePath")?.trim()
+                        val expectedBuild = call.argument<Int>("expectedBuildNumber") ?: -1
                         if (path.isNullOrEmpty()) {
                             result.error("INVALID_PATH", "APK path is empty", null)
                             return@setMethodCallHandler
@@ -109,32 +117,7 @@ class MainActivity : FlutterFragmentActivity() {
                             return@setMethodCallHandler
                         }
                         try {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-                                !packageManager.canRequestPackageInstalls()
-                            ) {
-                                val permIntent = Intent(
-                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                                    Uri.parse("package:$packageName")
-                                ).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                }
-                                startActivity(permIntent)
-                                result.success("NEEDS_PERMISSION")
-                                return@setMethodCallHandler
-                            }
-
-                            val contentUri = FileProvider.getUriForFile(
-                                this,
-                                "$packageName.fileprovider",
-                                apkFile
-                            )
-                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(contentUri, "application/vnd.android.package-archive")
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
-                            startActivity(installIntent)
-                            result.success("STARTED")
+                            ApkUpdaterHelper.installApk(this, apkFile, result, expectedBuild)
                         } catch (e: Exception) {
                             result.error("INSTALL_ERROR", e.message, null)
                         }

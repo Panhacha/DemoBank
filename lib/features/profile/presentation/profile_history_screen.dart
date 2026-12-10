@@ -13,8 +13,9 @@ class ProfileHistoryScreen extends ConsumerWidget {
     final isKhmer = ref.watch(localeProvider).languageCode == 'km';
     final historyAsync = ref.watch(profileHistoryProvider);
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: const Color(0xFF090D16),
+      backgroundColor: isDark ? Colors.transparent : const Color(0xFF090D16),
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,

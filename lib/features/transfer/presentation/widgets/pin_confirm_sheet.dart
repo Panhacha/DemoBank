@@ -1,3 +1,6 @@
+import 'dart:ui';
+
+import 'package:demo_bank_app/core/widgets/apple_ui.dart';
 import 'package:demo_bank_app/features/auth/presentation/auth_providers.dart';
 import 'package:demo_bank_app/features/auth/presentation/widgets/pin_keypad.dart';
 import 'package:demo_bank_app/features/transfer/domain/transfer_failure.dart';
@@ -44,18 +47,13 @@ class PinConfirmSheet extends ConsumerStatefulWidget {
     required String formattedAmount,
     required Future<String> Function(String pin) onAuthorizePin,
   }) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
-
     return showModalBottomSheet<PinConfirmResult>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
-      backgroundColor: isDark ? const Color(0xFF14171E) : null,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
-      ),
+      showDragHandle: false,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black.withValues(alpha: 0.62),
       builder: (_) => PinConfirmSheet(
         formattedAmount: formattedAmount,
         onAuthorizePin: onAuthorizePin,
@@ -144,94 +142,147 @@ class _PinConfirmSheetState extends ConsumerState<PinConfirmSheet> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final isKm = Localizations.localeOf(context).languageCode == 'km';
     final biometricReady =
         ref.watch(biometricTransferReadyProvider).asData?.value ?? false;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        20,
-        4,
-        20,
-        20 + MediaQuery.viewInsetsOf(context).bottom,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              l10n.authorizeTransferTitle,
-              style: theme.textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              l10n.authorizeTransferSubtitle(widget.formattedAmount),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 20),
-            PinKeypad(
-              pinLength: _pin.length,
-              onDigitPressed: _onDigitPressed,
-              onBackspacePressed: _onBackspacePressed,
-              isBusy: _isBusy,
-              errorText: _errorText,
-              showBiometricButton: biometricReady,
-              onBiometricPressed: biometricReady ? _onBiometricPressed : null,
-              biometricTooltip: l10n.useBiometricsButton,
-            ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: theme.brightness == Brightness.dark
-                    ? Colors.white.withValues(alpha: 0.06)
-                    : theme.colorScheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.lock_outline_rounded,
-                    size: 14,
-                    color: theme.brightness == Brightness.dark
-                        ? Colors.white70
-                        : theme.colorScheme.onSurfaceVariant,
+    final sheetBg = isDark
+        ? const Color(0xFF1C1C1E).withValues(alpha: 0.90)
+        : const Color(0xFFF9F9FB).withValues(alpha: 0.95);
+    final topBorder = isDark
+        ? Colors.white.withValues(alpha: 0.14)
+        : Colors.black.withValues(alpha: 0.08);
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        child: Container(
+          decoration: BoxDecoration(
+            color: sheetBg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+            border: Border(top: BorderSide(color: topBorder, width: 0.8)),
+          ),
+          padding: EdgeInsets.fromLTRB(
+            20,
+            10,
+            20,
+            22 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // Apple-style sheet grabber
+                Container(
+                  width: 38,
+                  height: 5,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.28)
+                        : Colors.black.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(999),
                   ),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text(
-                      Localizations.localeOf(context).languageCode == 'km'
-                          ? 'ការពារដោយលេខកូដ PIN ៦ ខ្ទង់'
-                          : 'Secured by your 6-digit PIN',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w500,
-                        color: theme.brightness == Brightness.dark
-                            ? Colors.white70
-                            : theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(height: 16),
+                const AppleIconBadge(
+                  icon: Icons.verified_user_rounded,
+                  color: AppleColors.blue,
+                  size: 46,
+                  iconSize: 24,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  l10n.authorizeTransferTitle,
+                  style: theme.textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  l10n.authorizeTransferSubtitle(widget.formattedAmount),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: AppleColors.secondaryText(context),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 20),
+                PinKeypad(
+                  pinLength: _pin.length,
+                  onDigitPressed: _onDigitPressed,
+                  onBackspacePressed: _onBackspacePressed,
+                  isBusy: _isBusy,
+                  errorText: _errorText,
+                  showBiometricButton: biometricReady,
+                  onBiometricPressed: biometricReady ? _onBiometricPressed : null,
+                  biometricTooltip: l10n.useBiometricsButton,
+                  appleStyle: true,
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.06)
+                        : Colors.black.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.lock_rounded,
+                        size: 13,
+                        color: AppleColors.secondaryText(context),
                       ),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          isKm
+                              ? 'ការពារដោយលេខកូដ PIN ៦ ខ្ទង់'
+                              : 'Secured by your 6-digit PIN',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                            color: AppleColors.secondaryText(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: _isBusy ? null : () => Navigator.of(context).pop(),
+                  style: TextButton.styleFrom(
+                    foregroundColor: AppleColors.blue,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 10,
+                    ),
+                    shape: const StadiumBorder(),
+                  ),
+                  child: Text(
+                    l10n.cancelButton,
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            const SizedBox(height: 10),
-            TextButton(
-              onPressed: _isBusy ? null : () => Navigator.of(context).pop(),
-              child: Text(l10n.cancelButton),
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
-

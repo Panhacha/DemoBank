@@ -6,7 +6,6 @@ import {
   Globe,
   Lock,
   Mail,
-  ShieldCheck,
   Terminal,
 } from 'lucide-react';
 import { useAdminAuth } from '../lib/auth';
@@ -82,8 +81,12 @@ export function LoginPage() {
       {/* Main Login Card */}
       <div className="w-full max-w-md bg-[#0E1628]/90 backdrop-blur-xl border border-white/10 rounded-3xl p-7 sm:p-8 shadow-2xl relative z-10">
         <div className="flex flex-col items-center text-center mb-7">
-          <div className="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-400/30 flex items-center justify-center text-sky-400 mb-4">
-            <ShieldCheck className="w-7 h-7" />
+          <div className="w-16 h-16 rounded-2xl overflow-hidden border border-purple-400/35 shadow-lg shadow-purple-500/20 mb-4">
+            <img
+              src="/bank_logo.png"
+              alt="Two Banking Logo"
+              className="w-full h-full object-cover"
+            />
           </div>
           <h1 className="text-2xl font-bold text-white tracking-tight">
             {t('ចូលប្រព័ន្ធ Demo Bank Admin', 'Demo Bank Web Admin')}

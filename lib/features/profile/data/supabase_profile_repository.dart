@@ -18,6 +18,16 @@ class SupabaseProfileRepository implements ProfileRepository {
 
   String? get _currentUserId => _supabase.auth.currentUser?.id;
 
+  CustomerProfile _profileFromMap(Map<String, dynamic> map) {
+    final avatarPath = map['avatar_path']?.toString();
+    final hasUrl = (map['avatar_signed_url']?.toString().trim().isNotEmpty ?? false) ||
+        (map['avatar_url']?.toString().trim().isNotEmpty ?? false);
+    if (!hasUrl && avatarPath != null && avatarPath.trim().isNotEmpty) {
+      map['avatar_url'] = _supabase.storage.from('profiles').getPublicUrl(avatarPath);
+    }
+    return CustomerProfile.fromJson(map);
+  }
+
   @override
   Future<CustomerProfile> getProfile() async {
     final uid = _currentUserId;
@@ -28,7 +38,7 @@ class SupabaseProfileRepository implements ProfileRepository {
     try {
       final res = await _supabase.rpc('get_profile');
       if (res is Map<String, dynamic>) {
-        final profile = CustomerProfile.fromJson(res);
+        final profile = _profileFromMap(Map<String, dynamic>.from(res));
         _cachedProfile = profile;
         return profile;
       }
@@ -50,7 +60,7 @@ class SupabaseProfileRepository implements ProfileRepository {
         if (map['full_name'] != null && map['display_name'] == null) {
           map['display_name'] = map['full_name'];
         }
-        final profile = CustomerProfile.fromJson(map);
+        final profile = _profileFromMap(map);
         _cachedProfile = profile;
         return profile;
       }
@@ -124,17 +134,22 @@ class SupabaseProfileRepository implements ProfileRepository {
     final uid = _currentUserId;
     if (uid == null) throw Exception('User not authenticated');
 
-    final path = 'avatars/$uid/avatar_${DateTime.now().millisecondsSinceEpoch}.$fileExt';
+    final normalizedExt = fileExt.toLowerCase();
+    final contentType = switch (normalizedExt) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      _ => 'image/jpeg',
+    };
+    final path = 'avatars/$uid/avatar_${DateTime.now().millisecondsSinceEpoch}.$normalizedExt';
 
-    try {
-      await _supabase.storage.from('profiles').uploadBinary(
-            path,
-            imageBytes,
-            fileOptions: const FileOptions(upsert: true),
-          );
-    } catch (e) {
-      debugPrint('[ProfileRepo] storage upload error: $e');
-    }
+    await _supabase.storage.from('profiles').uploadBinary(
+          path,
+          imageBytes,
+          fileOptions: FileOptions(
+            upsert: true,
+            contentType: contentType,
+          ),
+        );
 
     try {
       await _supabase.rpc('update_profile_avatar', params: {'p_avatar_path': path});

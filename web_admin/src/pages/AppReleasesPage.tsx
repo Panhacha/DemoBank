@@ -16,6 +16,7 @@ import { useBackgroundTask } from '../lib/backgroundTask';
 import { formatDateTime, getErrorMessage } from '../lib/formatters';
 import { useI18n } from '../lib/i18n';
 import { supabase } from '../lib/supabase';
+import { uploadFileResumable } from '../lib/tusUpload';
 
 interface AppReleaseItem {
   id: string;
@@ -57,6 +58,8 @@ export const AppReleasesPage: React.FC = () => {
   const [notifyAll, setNotifyAll] = useState(true);
 
   const [uploadingApk, setUploadingApk] = useState(false);
+  const [uploadPercent, setUploadPercent] = useState<number>(0);
+  const [uploadedApkBuild, setUploadedApkBuild] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const mountedRef = useRef(true);
@@ -116,6 +119,7 @@ export const AppReleasesPage: React.FC = () => {
 
     const mb = (file.size / (1024 * 1024)).toFixed(1);
     setUploadingApk(true);
+    setUploadPercent(0);
     setError(null);
     setNotice(null);
     setApkUpload({ status: 'uploading', fileName: file.name, sizeMb: mb });
@@ -123,22 +127,64 @@ export const AppReleasesPage: React.FC = () => {
       const apkMeta = await readApkMetadata(file);
       const detectedVer = apkMeta.versionName || versionName.trim() || '1.0.5';
       const detectedBuild = apkMeta.versionCode ? String(apkMeta.versionCode) : buildNumber || '9';
+      const maxActiveBuild = releases.reduce(
+        (max, r) => (r.is_active && r.build_number > max ? r.build_number : max),
+        0
+      );
       if (mountedRef.current) {
         if (apkMeta.versionName) setVersionName(apkMeta.versionName);
         if (apkMeta.versionCode) setBuildNumber(String(apkMeta.versionCode));
+        setUploadedApkBuild(apkMeta.versionCode ?? null);
+      }
+
+      if (apkMeta.versionCode !== null && apkMeta.versionCode <= maxActiveBuild) {
+        setError(
+          t(
+            `⚠️ ឯកសារ APK នេះមាន Build +${apkMeta.versionCode} (v${detectedVer}) ដែលតូចជាង ឬស្មើកំណែ Live បច្ចុប្បន្ន (+${maxActiveBuild})! សូមប្រាកដថាអ្នកបានរង់ចាំ Flutter Build ថ្មីចប់រួចរាល់សិន មុននឹង Upload ។`,
+            `⚠️ This APK is build +${apkMeta.versionCode} (v${detectedVer}), which is not newer than the current active release (+${maxActiveBuild}). Make sure your latest Flutter APK build finished before uploading.`
+          )
+        );
       }
 
       const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
       const path = `android/v${detectedVer}-b${detectedBuild}-${Date.now()}-${cleanName}`;
 
-      const { error: uploadErr } = await supabase.storage
-        .from('app-releases')
-        .upload(path, file, {
-          cacheControl: '3600',
-          upsert: false,
-          contentType: 'application/vnd.android.package-archive',
-        });
-      if (uploadErr) throw uploadErr;
+      const {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      if (session?.access_token) {
+        try {
+          await uploadFileResumable({
+            bucketName: 'app-releases',
+            objectPath: path,
+            file,
+            accessToken: session.access_token,
+            onProgress: (pct) => {
+              if (mountedRef.current) setUploadPercent(pct);
+            },
+          });
+        } catch (tusErr) {
+          // Fallback once to standard upload if a local proxy strips TUS headers.
+          const { error: uploadErr } = await supabase.storage
+            .from('app-releases')
+            .upload(path, file, {
+              cacheControl: '3600',
+              upsert: true,
+              contentType: 'application/vnd.android.package-archive',
+            });
+          if (uploadErr) throw tusErr instanceof Error ? tusErr : uploadErr;
+        }
+      } else {
+        const { error: uploadErr } = await supabase.storage
+          .from('app-releases')
+          .upload(path, file, {
+            cacheControl: '3600',
+            upsert: true,
+            contentType: 'application/vnd.android.package-archive',
+          });
+        if (uploadErr) throw uploadErr;
+      }
       if (!mountedRef.current) return;
 
       const { data: urlData } = supabase.storage.from('app-releases').getPublicUrl(path);
@@ -177,6 +223,29 @@ export const AppReleasesPage: React.FC = () => {
       setError(t('Build Number ត្រូវតែជាចំនួនគត់ >= 1', 'Build Number must be an integer >= 1'));
       return;
     }
+    if (uploadedApkBuild !== null && bNum !== uploadedApkBuild) {
+      setError(
+        t(
+          `លេខ Build Number (${bNum}) មិនត្រូវគ្នានឹង Build Number ក្នុងឯកសារ APK (${uploadedApkBuild}) ទេ! បើបោះពុម្ពបែបនេះ App នឹងវិលជុំសួរ Update មិនចប់។ សូមដំឡើង version ក្នុង pubspec.yaml ទៅ +${bNum} រួច Build APK ថ្មី ឬកំណត់ Build Number = ${uploadedApkBuild}។`,
+          `Build Number (${bNum}) does not match the uploaded APK's versionCode (${uploadedApkBuild}). Publishing a mismatch causes an infinite update loop — bump pubspec.yaml to +${bNum} and rebuild, or set Build Number to ${uploadedApkBuild}.`
+        )
+      );
+      return;
+    }
+
+    const urlBuildMatch = apkUrl.match(/-b(\d+)(?=[-./?]|$)/);
+    if (urlBuildMatch) {
+      const urlBuild = Number(urlBuildMatch[1]);
+      if (Number.isInteger(urlBuild) && urlBuild !== bNum) {
+        setError(
+          t(
+            `តំណ Download APK URL បង្ហាញថាជាឯកសារ Build +${urlBuild} ប៉ុន្តែអ្នកបានបញ្ចូល Build Number = ${bNum}! ការបោះពុម្ពខុសគ្នានេះនឹងធ្វើឱ្យ App ជាប់ Loop Update រហូត។ សូម Upload ឯកសារ APK +${bNum} ថ្មីវិញ។`,
+            `The APK URL is for build +${urlBuild}, but Build Number is set to ${bNum}. Publishing a mismatched URL causes an infinite update loop — please upload the real +${bNum} APK file.`
+          )
+        );
+        return;
+      }
+    }
 
     setSubmitting(true);
     setError(null);
@@ -206,6 +275,7 @@ export const AppReleasesPage: React.FC = () => {
       setApkUrl('');
       setStoragePath(null);
       setUploadedFileMeta(null);
+      setUploadedApkBuild(null);
       setApkUpload({ status: 'idle' });
       setOtaPatchTag('');
       await loadReleases();
@@ -418,7 +488,10 @@ export const AppReleasesPage: React.FC = () => {
               type="url"
               required
               value={apkUrl}
-              onChange={(e) => setApkUrl(e.target.value)}
+              onChange={(e) => {
+                setApkUrl(e.target.value);
+                setUploadedApkBuild(null);
+              }}
               placeholder="https://.../app-release.apk"
               className="w-full rounded-xl border border-slate-700/80 bg-[#070B14] px-3 py-2 text-sm text-white focus:border-sky-500 focus:outline-none"
             />
@@ -428,7 +501,7 @@ export const AppReleasesPage: React.FC = () => {
             <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-500/20">
               <Upload className="h-4 w-4" />
               {uploadingApk
-                ? t('កំពុង Upload APK...', 'Uploading APK...')
+                ? t(`កំពុង Upload APK (${uploadPercent}%)`, `Uploading APK (${uploadPercent}%)`)
                 : t('Upload .apk ទៅ Supabase', 'Upload .apk File')}
               <input
                 type="file"

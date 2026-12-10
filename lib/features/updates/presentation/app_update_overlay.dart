@@ -59,16 +59,59 @@ class AppUpdateOverlay extends ConsumerStatefulWidget {
   ConsumerState<AppUpdateOverlay> createState() => _AppUpdateOverlayState();
 }
 
-class _AppUpdateOverlayState extends ConsumerState<AppUpdateOverlay> {
+class _AppUpdateOverlayState extends ConsumerState<AppUpdateOverlay>
+    with WidgetsBindingObserver {
   bool _downloadingApk = false;
   bool _openingBrowser = false;
   bool _otaBannerDismissed = false;
+  bool _awaitingInstallPermission = false;
+  String? _pendingInstallUrl;
+  bool _pendingInstallIsKm = true;
   double? _progressRatio;
   String? _progressDetail;
   String? _statusMessage;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      if (_awaitingInstallPermission &&
+          !_downloadingApk &&
+          _pendingInstallUrl != null) {
+        _resumeAfterPermissionCheck();
+      } else if (!_downloadingApk) {
+        ref.read(appUpdateControllerProvider.notifier).checkNow(force: true);
+      }
+    }
+  }
+
+  Future<void> _resumeAfterPermissionCheck() async {
+    final allowed =
+        await ref.read(appUpdateRepositoryProvider).canInstallPackages();
+    if (!mounted || !allowed) return;
+    final url = _pendingInstallUrl;
+    final isKm = _pendingInstallIsKm;
+    _awaitingInstallPermission = false;
+    if (url != null) {
+      await _handleInAppDownload(url, isKm);
+    }
+  }
+
   Future<void> _handleInAppDownload(String url, bool isKm) async {
     if (_downloadingApk) return;
+    _pendingInstallUrl = url;
+    _pendingInstallIsKm = isKm;
     setState(() {
       _downloadingApk = true;
       _progressRatio = 0;
@@ -76,9 +119,11 @@ class _AppUpdateOverlayState extends ConsumerState<AppUpdateOverlay> {
       _statusMessage = null;
     });
 
-    final result = await ref
-        .read(appUpdateRepositoryProvider)
-        .downloadAndInstallApk(
+    final repo = ref.read(appUpdateRepositoryProvider);
+    final latest = ref.read(appUpdateControllerProvider)?.latest;
+    repo.setExpectedBuildNumber(latest?.buildNumber);
+
+    final result = await repo.downloadAndInstallApk(
       url,
       onProgress: (received, total) {
         if (!mounted) return;
@@ -107,19 +152,30 @@ class _AppUpdateOverlayState extends ConsumerState<AppUpdateOverlay> {
       _progressDetail = null;
       switch (result.outcome) {
         case ApkInstallOutcome.started:
+          _awaitingInstallPermission = false;
           _statusMessage = isKm
-              ? 'បានទាញយក APK រួចរាល់! សូមចុច «Install» លើផ្ទាំងប្រព័ន្ធ Android។'
-              : 'APK downloaded! Tap "Install" on the Android installer prompt.';
+              ? 'បានទាញយក APK រួចរាល់! សូមចុច «Install / Update» លើផ្ទាំងប្រព័ន្ធ Android។'
+              : 'APK downloaded! Tap "Install / Update" on the Android installer prompt.';
+        case ApkInstallOutcome.installed:
+          _awaitingInstallPermission = false;
+          _statusMessage = isKm
+              ? 'ដំឡើងកំណែថ្មីជោគជ័យ!'
+              : 'Update installed successfully!';
         case ApkInstallOutcome.needsPermission:
+          _awaitingInstallPermission = true;
           _statusMessage = isKm
-              ? 'សូមបើកសិទ្ធិ «Allow from this source» ក្នុង Settings រួចត្រឡប់មកចុច «ទាញយក និងដំឡើង» ម្តងទៀត!'
-              : 'Enable "Allow from this source" in Settings, then come back and tap Install again.';
+              ? 'សូមបើកសិទ្ធិ «Allow from this source» ក្នុង Settings — ពេលត្រឡប់មកវិញ App នឹងដំឡើងបន្តដោយស្វ័យប្រវត្តិ!'
+              : 'Enable "Allow from this source" in Settings — when you return, installation resumes automatically.';
         case ApkInstallOutcome.failed:
+          _awaitingInstallPermission = false;
           _statusMessage = isKm
-              ? 'ទាញយកក្នុង App មិនសម្រេច (${result.errorDetail ?? 'error'})។ សូមសាកល្បង «បើកតាម Browser» ឬ «ចម្លងតំណ»។'
-              : 'In-app download failed (${result.errorDetail ?? 'error'}). Try "Open in Browser" or "Copy Link".';
+              ? 'ទាញយក/ដំឡើងក្នុង App មិនសម្រេច (${result.errorDetail ?? 'error'})។ សូមសាកល្បង «តាម Browser» ឬ «ចម្លងតំណ»។'
+              : 'In-app update failed (${result.errorDetail ?? 'error'}). Try "Browser" or "Copy Link".';
       }
     });
+    if (result.outcome == ApkInstallOutcome.installed) {
+      ref.read(appUpdateControllerProvider.notifier).checkNow(force: true);
+    }
   }
 
   Future<void> _handleBrowserDownload(String url, bool isKm) async {

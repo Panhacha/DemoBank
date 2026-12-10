@@ -1,8 +1,8 @@
 import 'package:demo_bank_app/core/router/app_router.dart';
 import 'package:demo_bank_app/core/utils/money.dart';
+import 'package:demo_bank_app/core/widgets/apple_ui.dart';
 import 'package:demo_bank_app/features/analytics/presentation/analytics_providers.dart';
 import 'package:demo_bank_app/features/banking_suite/domain/banking_features_suite.dart';
-import 'package:demo_bank_app/features/banking_suite/domain/mono_red_tokens.dart';
 import 'package:demo_bank_app/features/dashboard/presentation/dashboard_providers.dart';
 import 'package:demo_bank_app/features/dashboard/presentation/widgets/monthly_summary_card.dart';
 import 'package:demo_bank_app/features/history/presentation/transaction_detail_screen.dart';
@@ -25,63 +25,59 @@ class AnalyticsScreen extends ConsumerWidget {
     String localeCode,
   ) async {
     final isKm = localeCode == 'km';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final controller = TextEditingController(text: currentLimit.toDecimalString());
     final confirmed = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        backgroundColor: MonoRedTokens.surface,
+        backgroundColor:
+            isDark ? AppleColors.groupedSurfaceDark : Colors.white,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(MonoRedTokens.cardRadius),
-          side: const BorderSide(color: MonoRedTokens.border),
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: AppleColors.hairline(ctx)),
         ),
         title: Text(
           isKm
               ? 'កំណត់ថវិកាប្រចាំខែ (${currency.code})'
               : 'Set Monthly Budget (${currency.code})',
-          style: const TextStyle(
-            color: MonoRedTokens.textPrimary,
-            fontWeight: FontWeight.w700,
-          ),
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
         ),
         content: TextField(
           controller: controller,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          style: const TextStyle(
-            color: MonoRedTokens.textPrimary,
-            fontFeatures: MonoRedTokens.tabularNums,
-          ),
+          style: const TextStyle(fontFeatures: AppleColors.tabularNums),
           decoration: InputDecoration(
             labelText: isKm ? 'ចំនួនទឹកប្រាក់អតិបរមា' : 'Budget limit amount',
-            labelStyle: const TextStyle(color: MonoRedTokens.textSecondary),
             prefixText: '${currency.symbol} ',
-            prefixStyle: const TextStyle(color: MonoRedTokens.accentRed),
+            prefixStyle: const TextStyle(
+              color: AppleColors.blue,
+              fontWeight: FontWeight.w600,
+            ),
             filled: true,
-            fillColor: MonoRedTokens.surfaceElevated,
-            enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(MonoRedTokens.inputRadius),
-              borderSide: const BorderSide(color: MonoRedTokens.border),
+            fillColor: isDark
+                ? Colors.white.withValues(alpha: 0.06)
+                : AppleColors.groupedBackgroundLight,
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(color: AppleColors.hairline(ctx)),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(MonoRedTokens.inputRadius),
-              borderSide: const BorderSide(color: MonoRedTokens.accentRed),
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: AppleColors.blue, width: 1.5),
             ),
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(
-              isKm ? 'បោះបង់' : 'Cancel',
-              style: const TextStyle(color: MonoRedTokens.textSecondary),
-            ),
+            style: TextButton.styleFrom(foregroundColor: AppleColors.blue),
+            child: Text(isKm ? 'បោះបង់' : 'Cancel'),
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: MonoRedTokens.accentRed,
-              foregroundColor: MonoRedTokens.onAccentRed,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(MonoRedTokens.buttonRadius),
-              ),
+              backgroundColor: AppleColors.blue,
+              foregroundColor: Colors.white,
+              shape: const StadiumBorder(),
             ),
             onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
             child: Text(isKm ? 'រក្សាទុក' : 'Save'),
@@ -118,7 +114,7 @@ class AnalyticsScreen extends ConsumerWidget {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        backgroundColor: MonoRedTokens.surfaceElevated,
+        behavior: SnackBarBehavior.floating,
         content: Text(
           res.status == SuiteExportJobStatus.ready
               ? (isKm
@@ -127,7 +123,6 @@ class AnalyticsScreen extends ConsumerWidget {
               : (isKm
                   ? 'មិនអាចទាញយក ${format.wireValue} បានទេ'
                   : 'Failed to export ${format.wireValue}'),
-          style: const TextStyle(color: MonoRedTokens.textPrimary),
         ),
       ),
     );
@@ -136,6 +131,7 @@ class AnalyticsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = AppLocalizations.of(context);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final localeCode = ref.watch(localeProvider).languageCode;
     final isKm = localeCode == 'km';
     final accountsAsync = ref.watch(accountsProvider);
@@ -148,25 +144,27 @@ class AnalyticsScreen extends ConsumerWidget {
     final dataAsync = ref.watch(analyticsDataProvider);
     final currentYear = DateTime.now().year;
 
+    final accounts = accountsAsync.asData?.value ?? const [];
+
     return Scaffold(
-      backgroundColor: MonoRedTokens.background,
+      backgroundColor: AppleColors.scaffoldBg(context),
       appBar: AppBar(
-        backgroundColor: MonoRedTokens.background,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: MonoRedTokens.textPrimary,
-            size: 20,
-          ),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
+        titleSpacing: 4,
         title: Text(
           l10n.analyticsTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: const TextStyle(
-            color: MonoRedTokens.textPrimary,
-            fontSize: MonoRedTokens.titleSize,
+            fontSize: 20,
             fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
           ),
         ),
         centerTitle: false,
@@ -174,20 +172,20 @@ class AnalyticsScreen extends ConsumerWidget {
           if (dataAsync.asData?.value != null)
             PopupMenuButton<SuiteExportFormat>(
               tooltip: isKm ? 'ទាញយករបាយការណ៍' : 'Export Report',
-              color: MonoRedTokens.surfaceElevated,
+              color: isDark
+                  ? AppleColors.groupedElevatedDark
+                  : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+                side: BorderSide(color: AppleColors.hairline(context)),
+              ),
               icon: exportJob?.status == SuiteExportJobStatus.generating
                   ? const SizedBox(
                       width: 18,
                       height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: MonoRedTokens.accentRed,
-                      ),
+                      child: CircularProgressIndicator.adaptive(strokeWidth: 2),
                     )
-                  : const Icon(
-                      Icons.ios_share_rounded,
-                      color: MonoRedTokens.textPrimary,
-                    ),
+                  : _NavActionCircle(icon: Icons.ios_share_rounded),
               onSelected: (fmt) => _triggerExport(
                 context,
                 ref,
@@ -202,13 +200,12 @@ class AnalyticsScreen extends ConsumerWidget {
                     children: [
                       const Icon(
                         Icons.picture_as_pdf_rounded,
-                        color: MonoRedTokens.accentRed,
+                        color: AppleColors.red,
                         size: 18,
                       ),
                       const SizedBox(width: 8),
                       Text(
                         isKm ? 'ទាញយករបាយការណ៍ (PDF)' : 'Export PDF',
-                        style: const TextStyle(color: MonoRedTokens.textPrimary),
                       ),
                     ],
                   ),
@@ -219,13 +216,12 @@ class AnalyticsScreen extends ConsumerWidget {
                     children: [
                       const Icon(
                         Icons.table_chart_outlined,
-                        color: MonoRedTokens.textPrimary,
+                        color: AppleColors.blue,
                         size: 18,
                       ),
                       const SizedBox(width: 8),
                       Text(
                         isKm ? 'ទាញយករបាយការណ៍ (CSV)' : 'Export CSV',
-                        style: const TextStyle(color: MonoRedTokens.textPrimary),
                       ),
                     ],
                   ),
@@ -234,36 +230,29 @@ class AnalyticsScreen extends ConsumerWidget {
             ),
           IconButton(
             tooltip: isKm ? 'ចំណូល & ចំណាយតាមប្រភេទ' : 'Categories & Cashflow',
-            icon: const Icon(
-              Icons.category_outlined,
-              color: MonoRedTokens.textPrimary,
-            ),
+            icon: _NavActionCircle(icon: Icons.category_rounded),
             onPressed: () => context.push(AppRoutes.spending),
           ),
+          const SizedBox(width: 4),
         ],
       ),
       body: SafeArea(
+        bottom: false,
         child: RefreshIndicator(
-          color: MonoRedTokens.accentRed,
-          backgroundColor: MonoRedTokens.surfaceElevated,
+          color: AppleColors.blue,
           onRefresh: () async {
             ref.invalidate(monthlySummaryProvider);
             ref.invalidate(analyticsDataProvider);
           },
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              MonoRedTokens.screenPadding,
-              8,
-              MonoRedTokens.screenPadding,
-              32,
-            ),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 112),
             children: [
               // Period Tabs + Year Pill
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    _MonoPeriodPill(
+                    _ApplePeriodPill(
                       label: l10n.periodThisMonth,
                       isSelected: period == AnalyticsPeriod.thisMonth,
                       onTap: () => ref
@@ -271,7 +260,7 @@ class AnalyticsScreen extends ConsumerWidget {
                           .select(AnalyticsPeriod.thisMonth),
                     ),
                     const SizedBox(width: 8),
-                    _MonoPeriodPill(
+                    _ApplePeriodPill(
                       label: l10n.periodLast3Months,
                       isSelected: period == AnalyticsPeriod.last3Months,
                       onTap: () => ref
@@ -279,7 +268,7 @@ class AnalyticsScreen extends ConsumerWidget {
                           .select(AnalyticsPeriod.last3Months),
                     ),
                     const SizedBox(width: 8),
-                    _MonoPeriodPill(
+                    _ApplePeriodPill(
                       label: l10n.periodAllTime,
                       isSelected: period == AnalyticsPeriod.allTime,
                       onTap: () => ref
@@ -288,23 +277,30 @@ class AnalyticsScreen extends ConsumerWidget {
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
-                        color: MonoRedTokens.surface,
-                        borderRadius:
-                            BorderRadius.circular(MonoRedTokens.pillRadius),
-                        border: Border.all(color: MonoRedTokens.border),
+                        color: AppleColors.cardSurface(context),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: AppleColors.hairline(context),
+                          width: 0.7,
+                        ),
                       ),
                       child: DropdownButtonHideUnderline(
                         child: DropdownButton<int>(
                           value: selectedYear,
-                          dropdownColor: MonoRedTokens.surfaceElevated,
+                          dropdownColor: isDark
+                              ? AppleColors.groupedElevatedDark
+                              : Colors.white,
                           isDense: true,
-                          style: const TextStyle(
-                            color: MonoRedTokens.textPrimary,
-                            fontSize: MonoRedTokens.captionSize,
-                            fontWeight: FontWeight.w700,
-                            fontFeatures: MonoRedTokens.tabularNums,
+                          style: TextStyle(
+                            color: isDark ? Colors.white : Colors.black,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: AppleColors.tabularNums,
                           ),
                           items: [
                             for (var y = currentYear; y >= currentYear - 2; y--)
@@ -321,50 +317,27 @@ class AnalyticsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: MonoRedTokens.sectionGap),
+              const SizedBox(height: 14),
 
-              // Currency Switch
-              if ((accountsAsync.asData?.value.length ?? 0) > 1) ...[
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    for (final acc in accountsAsync.asData!.value) ...[
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: ChoiceChip(
-                          label: Text(
-                            '${acc.currency.code} (${acc.currency.symbol})',
-                            style: TextStyle(
-                              color: selectedAccount?.id == acc.id
-                                  ? MonoRedTokens.onAccentWhite
-                                  : MonoRedTokens.textSecondary,
-                              fontWeight: FontWeight.w700,
-                              fontSize: MonoRedTokens.captionSize,
-                            ),
-                          ),
-                          selected: selectedAccount?.id == acc.id,
-                          selectedColor: MonoRedTokens.accentWhite,
-                          backgroundColor: MonoRedTokens.surface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(MonoRedTokens.pillRadius),
-                          ),
-                          side: BorderSide(
-                            color: selectedAccount?.id == acc.id
-                                ? MonoRedTokens.accentWhite
-                                : MonoRedTokens.border,
-                          ),
-                          onSelected: (_) {
-                            ref
-                                .read(selectedAccountIdProvider.notifier)
-                                .select(acc.id);
-                          },
+              // Apple Sliding Currency Switch
+              if (accounts.length > 1) ...[
+                Center(
+                  child: AppleSegmentedControl<String>(
+                    compact: true,
+                    options: [
+                      for (final acc in accounts)
+                        (
+                          value: acc.id,
+                          label: '${acc.currency.code} (${acc.currency.symbol})',
                         ),
-                      ),
                     ],
-                  ],
+                    selected: selectedAccount?.id ?? accounts.first.id,
+                    onSelected: (id) {
+                      ref.read(selectedAccountIdProvider.notifier).select(id);
+                    },
+                  ),
                 ),
-                const SizedBox(height: MonoRedTokens.sectionGap),
+                const SizedBox(height: 16),
               ],
 
               // Active week / category filter chips
@@ -378,13 +351,15 @@ class AnalyticsScreen extends ConsumerWidget {
                         label: Text(
                           isKm ? 'សប្តាហ៍ $selectedWeek' : 'Week $selectedWeek',
                           style: const TextStyle(
-                            color: MonoRedTokens.onAccentRed,
-                            fontSize: MonoRedTokens.captionSize,
-                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        backgroundColor: MonoRedTokens.accentRed,
-                        deleteIconColor: MonoRedTokens.onAccentRed,
+                        backgroundColor: AppleColors.blue,
+                        deleteIconColor: Colors.white,
+                        side: BorderSide.none,
+                        shape: const StadiumBorder(),
                         onDeleted: () => ref
                             .read(analyticsSelectedWeekProvider.notifier)
                             .clear(),
@@ -400,13 +375,15 @@ class AnalyticsScreen extends ConsumerWidget {
                                       ?.nameEn ??
                                   selectedCategoryId),
                           style: const TextStyle(
-                            color: MonoRedTokens.onAccentRed,
-                            fontSize: MonoRedTokens.captionSize,
-                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
-                        backgroundColor: MonoRedTokens.accentRed,
-                        deleteIconColor: MonoRedTokens.onAccentRed,
+                        backgroundColor: AppleColors.blue,
+                        deleteIconColor: Colors.white,
+                        side: BorderSide.none,
+                        shape: const StadiumBorder(),
                         onDeleted: () => ref
                             .read(analyticsSelectedCategoryProvider.notifier)
                             .clear(),
@@ -420,84 +397,76 @@ class AnalyticsScreen extends ConsumerWidget {
                 loading: () => const SizedBox(
                   height: 220,
                   child: Center(
-                    child: CircularProgressIndicator(
-                      color: MonoRedTokens.accentRed,
-                    ),
+                    child: CircularProgressIndicator.adaptive(),
                   ),
                 ),
-                error: (err, _) => _MonoSurfaceCard(
-                  padding: const EdgeInsets.all(24),
-                  child: Center(
-                    child: Text(
-                      err.toString(),
-                      style: const TextStyle(color: MonoRedTokens.textSecondary),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
+                error: (err, _) => AppleContentUnavailableCard(
+                  icon: Icons.bar_chart_rounded,
+                  accentColor: AppleColors.red,
+                  title: isKm ? 'មិនអាចផ្ទុកទិន្នន័យបានទេ' : 'Analytics Unavailable',
+                  message: err.toString(),
+                  actionLabel: isKm ? 'ព្យាយាមម្តងទៀត' : 'Try again',
+                  actionIcon: Icons.refresh_rounded,
+                  onAction: () => ref.invalidate(analyticsDataProvider),
                 ),
                 data: (data) {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      // KPI Summary Grid: 2-column-top-plus-full-bottom
+                      // Apple Fitness / Wallet 2-Up Bento Tiles (zero label truncation)
                       Row(
                         children: [
                           Expanded(
-                            child: _MonoStatCard(
+                            child: _AppleBentoStatCard(
                               title: l10n.totalSpentLabel,
                               amount: data.totalSpent.format(locale: localeCode),
-                              accent: MonoRedTokens.accentRed,
+                              accent: AppleColors.red,
                               icon: Icons.arrow_outward_rounded,
                             ),
                           ),
-                          const SizedBox(width: MonoRedTokens.itemGap),
+                          const SizedBox(width: 12),
                           Expanded(
-                            child: _MonoStatCard(
+                            child: _AppleBentoStatCard(
                               title: l10n.totalReceivedLabel,
                               amount:
                                   data.totalReceived.format(locale: localeCode),
-                              accent: MonoRedTokens.textPrimary,
+                              accent: AppleColors.green,
                               icon: Icons.south_west_rounded,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: MonoRedTokens.itemGap),
+                      const SizedBox(height: 12),
 
-                      // Net Flow card + expenseChangePercentVsPrev + Monthly Budget Progress
-                      _MonoSurfaceCard(
+                      // Net Flow + Monthly Spending Budget Gauge
+                      AppleGroupedCard(
+                        blur: isDark,
+                        borderRadius: 20,
+                        padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
-                                CircleAvatar(
-                                  radius: 18,
-                                  backgroundColor:
-                                      data.netChange.minorUnits >= BigInt.zero
-                                          ? MonoRedTokens.surfaceElevated
-                                          : MonoRedTokens.accentRedSoft,
-                                  child: Icon(
-                                    Icons.account_balance_wallet_outlined,
-                                    size: 18,
-                                    color:
-                                        data.netChange.minorUnits >= BigInt.zero
-                                            ? MonoRedTokens.textPrimary
-                                            : MonoRedTokens.accentRed,
-                                  ),
+                                AppleIconBadge(
+                                  icon: Icons.account_balance_wallet_rounded,
+                                  color: data.netChange.minorUnits >= BigInt.zero
+                                      ? AppleColors.blue
+                                      : AppleColors.red,
+                                  size: 36,
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         l10n.netBalanceLabel,
-                                        style: const TextStyle(
-                                          color: MonoRedTokens.textSecondary,
-                                          fontSize: MonoRedTokens.captionSize,
-                                          fontWeight: FontWeight.w600,
+                                        style: TextStyle(
+                                          color:
+                                              AppleColors.secondaryText(context),
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
                                         ),
                                       ),
                                       const SizedBox(height: 2),
@@ -510,13 +479,14 @@ class AnalyticsScreen extends ConsumerWidget {
                                           style: TextStyle(
                                             color: data.netChange.minorUnits >=
                                                     BigInt.zero
-                                                ? MonoRedTokens.textPrimary
-                                                : MonoRedTokens.accentRed,
-                                            fontSize:
-                                                MonoRedTokens.cardAmountSize,
+                                                ? (isDark
+                                                    ? Colors.white
+                                                    : Colors.black)
+                                                : AppleColors.red,
+                                            fontSize: 22,
                                             fontWeight: FontWeight.w700,
-                                            fontFeatures:
-                                                MonoRedTokens.tabularNums,
+                                            letterSpacing: -0.4,
+                                            fontFeatures: AppleColors.tabularNums,
                                           ),
                                         ),
                                       ),
@@ -526,22 +496,26 @@ class AnalyticsScreen extends ConsumerWidget {
                                 if (data.expenseChangePercentVsPrev != null)
                                   Container(
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 4,
+                                      horizontal: 10,
+                                      vertical: 5,
                                     ),
                                     decoration: BoxDecoration(
-                                      color: MonoRedTokens.accentRedSoft,
-                                      borderRadius: BorderRadius.circular(
-                                        MonoRedTokens.pillRadius,
-                                      ),
+                                      color: (data.expenseChangePercentVsPrev! > 0
+                                              ? AppleColors.red
+                                              : AppleColors.green)
+                                          .withValues(alpha: 0.16),
+                                      borderRadius: BorderRadius.circular(999),
                                     ),
                                     child: Text(
                                       '${data.expenseChangePercentVsPrev! >= 0 ? '+' : ''}${data.expenseChangePercentVsPrev!.toStringAsFixed(1)}%',
-                                      style: const TextStyle(
-                                        color: MonoRedTokens.accentRed,
-                                        fontSize: 11,
+                                      style: TextStyle(
+                                        color: data.expenseChangePercentVsPrev! >
+                                                0
+                                            ? AppleColors.red
+                                            : AppleColors.green,
+                                        fontSize: 11.5,
                                         fontWeight: FontWeight.w700,
-                                        fontFeatures: MonoRedTokens.tabularNums,
+                                        fontFeatures: AppleColors.tabularNums,
                                       ),
                                     ),
                                   ),
@@ -549,11 +523,8 @@ class AnalyticsScreen extends ConsumerWidget {
                             ),
                             if (data.monthlyBudget != null) ...[
                               const SizedBox(height: 14),
-                              const Divider(
-                                height: 1,
-                                color: MonoRedTokens.border,
-                              ),
-                              const SizedBox(height: 12),
+                              const AppleHairlineDivider(),
+                              const SizedBox(height: 14),
                               _MonthlyBudgetInline(
                                 budget: data.monthlyBudget!,
                                 localeCode: localeCode,
@@ -581,18 +552,18 @@ class AnalyticsScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: MonoRedTokens.sectionGap),
+                      const SizedBox(height: 16),
 
-                      // Interactive Monthly Summary Card (Mono-Red Bars + Bar Tap Filter)
+                      // Monthly Summary Card with Apple Income/Expense Semantic Colors
                       MonthlySummaryCard(
                         localeCode: localeCode,
                         selectedWeek: selectedWeek,
-                        monoRedMode: true,
+                        monoRedMode: false,
                         onWeekTap: (weekLabel) => ref
                             .read(analyticsSelectedWeekProvider.notifier)
                             .toggle(weekLabel),
                       ),
-                      const SizedBox(height: MonoRedTokens.sectionGap),
+                      const SizedBox(height: 16),
 
                       // Weekly W1..W5 Interactive Filter Strip
                       SingleChildScrollView(
@@ -612,33 +583,26 @@ class AnalyticsScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      const SizedBox(height: MonoRedTokens.sectionGap),
+                      const SizedBox(height: 20),
 
                       // Spending by Category
                       if (data.categories.isNotEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          child: Text(
-                            isKm
-                                ? 'ចំណាយតាមប្រភេទ'
-                                : 'Spending by Category',
-                            style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              color: MonoRedTokens.textPrimary,
-                            ),
-                          ),
+                        AppleSectionHeader(
+                          isKm ? 'ចំណាយតាមប្រភេទ' : 'Spending by Category',
+                          padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                         ),
-                        const SizedBox(height: MonoRedTokens.itemGap),
-                        _MonoSurfaceCard(
+                        AppleGroupedCard(
+                          blur: isDark,
+                          borderRadius: 20,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                           child: Column(
                             children: [
                               for (var i = 0; i < data.categories.length; i++) ...[
                                 if (i > 0)
-                                  const Divider(
-                                    height: 14,
-                                    color: MonoRedTokens.border,
-                                  ),
+                                  const AppleHairlineDivider(indent: 48),
                                 _CategoryBreakdownRow(
                                   category: data.categories[i],
                                   isSelected: selectedCategoryId ==
@@ -653,23 +617,17 @@ class AnalyticsScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        const SizedBox(height: MonoRedTokens.sectionGap),
+                        const SizedBox(height: 20),
                       ],
 
                       // Daily Spending Bar Chart Section
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: Text(
-                          l10n.monthlyOverviewLabel,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: MonoRedTokens.textPrimary,
-                          ),
-                        ),
+                      AppleSectionHeader(
+                        l10n.monthlyOverviewLabel,
+                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                       ),
-                      const SizedBox(height: MonoRedTokens.itemGap),
-                      _MonoSurfaceCard(
+                      AppleGroupedCard(
+                        blur: isDark,
+                        borderRadius: 20,
                         padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
                         child: SizedBox(
                           height: 190,
@@ -680,40 +638,34 @@ class AnalyticsScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      const SizedBox(height: MonoRedTokens.sectionGap),
+                      const SizedBox(height: 20),
 
                       // Filtered Transactions Section
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 2),
-                        child: Text(
-                          l10n.recentTransactionsTitle,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: MonoRedTokens.textPrimary,
-                          ),
-                        ),
+                      AppleSectionHeader(
+                        l10n.recentTransactionsTitle,
+                        padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
                       ),
-                      const SizedBox(height: MonoRedTokens.itemGap),
 
                       if (data.transactions.isEmpty)
-                        _MonoSurfaceCard(
+                        AppleGroupedCard(
+                          blur: isDark,
+                          borderRadius: 20,
                           padding: const EdgeInsets.all(28),
                           child: Center(
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const Icon(
-                                  Icons.receipt_long_outlined,
-                                  size: 38,
-                                  color: MonoRedTokens.textMuted,
+                                Icon(
+                                  Icons.receipt_long_rounded,
+                                  size: 36,
+                                  color: AppleColors.secondaryText(context),
                                 ),
                                 const SizedBox(height: 10),
                                 Text(
                                   l10n.noSpendingData,
-                                  style: const TextStyle(
-                                    color: MonoRedTokens.textSecondary,
-                                    fontSize: MonoRedTokens.bodySize,
+                                  style: TextStyle(
+                                    color: AppleColors.secondaryText(context),
+                                    fontSize: 13.5,
                                   ),
                                 ),
                               ],
@@ -721,18 +673,16 @@ class AnalyticsScreen extends ConsumerWidget {
                           ),
                         )
                       else
-                        _MonoSurfaceCard(
-                          padding: const EdgeInsets.symmetric(vertical: 4),
+                        AppleGroupedCard(
+                          blur: isDark,
+                          borderRadius: 20,
                           child: Column(
                             children: [
                               for (var idx = 0;
                                   idx < data.transactions.length;
                                   idx++) ...[
                                 if (idx > 0)
-                                  const Divider(
-                                    color: MonoRedTokens.border,
-                                    height: 1,
-                                  ),
+                                  const AppleHairlineDivider(indent: 64),
                                 _AnalyticsTxRow(
                                   tx: data.transactions[idx],
                                   activeAccountId: selectedAccount?.id,
@@ -754,31 +704,34 @@ class AnalyticsScreen extends ConsumerWidget {
   }
 }
 
-class _MonoSurfaceCard extends StatelessWidget {
-  const _MonoSurfaceCard({
-    required this.child,
-    this.padding = const EdgeInsets.all(MonoRedTokens.cardPadding),
-  });
+class _NavActionCircle extends StatelessWidget {
+  const _NavActionCircle({required this.icon});
 
-  final Widget child;
-  final EdgeInsetsGeometry padding;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
-      padding: padding,
+      width: 34,
+      height: 34,
       decoration: BoxDecoration(
-        color: MonoRedTokens.surface,
-        borderRadius: BorderRadius.circular(MonoRedTokens.cardRadius),
-        border: Border.all(color: MonoRedTokens.border),
+        color: isDark
+            ? Colors.white.withValues(alpha: 0.10)
+            : Colors.black.withValues(alpha: 0.06),
+        shape: BoxShape.circle,
       ),
-      child: child,
+      child: Icon(
+        icon,
+        size: 18,
+        color: isDark ? Colors.white : Colors.black,
+      ),
     );
   }
 }
 
-class _MonoStatCard extends StatelessWidget {
-  const _MonoStatCard({
+class _AppleBentoStatCard extends StatelessWidget {
+  const _AppleBentoStatCard({
     required this.title,
     required this.amount,
     required this.accent,
@@ -792,48 +745,49 @@ class _MonoStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isRed = accent == MonoRedTokens.accentRed;
-    return _MonoSurfaceCard(
-      child: Row(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return AppleGroupedCard(
+      blur: isDark,
+      borderRadius: 20,
+      padding: const EdgeInsets.all(15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 18,
-            backgroundColor: isRed
-                ? MonoRedTokens.accentRedSoft
-                : MonoRedTokens.surfaceElevated,
-            child: Icon(icon, size: 18, color: accent),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
+          AppleIconBadge(icon: icon, color: accent, size: 32),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 20,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
                   title,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: MonoRedTokens.textSecondary,
-                    fontSize: MonoRedTokens.captionSize,
-                    fontWeight: FontWeight.w600,
+                  style: TextStyle(
+                    color: AppleColors.secondaryText(context),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
-                const SizedBox(height: 3),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    amount,
-                    maxLines: 1,
-                    style: const TextStyle(
-                      color: MonoRedTokens.textPrimary,
-                      fontSize: MonoRedTokens.cardAmountSize,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: MonoRedTokens.tabularNums,
-                    ),
-                  ),
-                ),
-              ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              amount,
+              maxLines: 1,
+              style: TextStyle(
+                color: isDark ? Colors.white : Colors.black,
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -0.4,
+                fontFeatures: AppleColors.tabularNums,
+              ),
             ),
           ),
         ],
@@ -856,12 +810,15 @@ class _MonthlyBudgetInline extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isKm = localeCode == 'km';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final usedRatio = budget.limit.amount > 0
         ? (budget.spent.amount / budget.limit.amount).clamp(0.0, 1.0)
         : 0.0;
-    final barColor = usedRatio >= 0.75
-        ? MonoRedTokens.accentRed
-        : MonoRedTokens.textPrimary;
+    final barColor = usedRatio >= 0.95
+        ? AppleColors.red
+        : usedRatio >= 0.75
+            ? AppleColors.orange
+            : AppleColors.green;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -871,56 +828,67 @@ class _MonthlyBudgetInline extends StatelessWidget {
             Expanded(
               child: Text(
                 isKm ? 'ថវិកាចំណាយប្រចាំខែ' : 'Monthly Spending Budget',
-                style: const TextStyle(
-                  color: MonoRedTokens.textSecondary,
-                  fontSize: MonoRedTokens.captionSize,
-                  fontWeight: FontWeight.w600,
+                style: TextStyle(
+                  color: AppleColors.secondaryText(context),
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
-            TextButton.icon(
-              onPressed: onEditLimit,
-              style: TextButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                minimumSize: Size.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              icon: const Icon(
-                Icons.edit_outlined,
-                size: 13,
-                color: MonoRedTokens.textPrimary,
-              ),
-              label: Text(
-                isKm ? 'កែសម្រួល' : 'Edit',
-                style: const TextStyle(
-                  color: MonoRedTokens.textPrimary,
-                  fontSize: MonoRedTokens.captionSize,
-                  fontWeight: FontWeight.w600,
+            InkWell(
+              onTap: onEditLimit,
+              borderRadius: BorderRadius.circular(999),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: AppleColors.blue.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.edit_rounded,
+                      size: 12,
+                      color: AppleColors.blue,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      isKm ? 'កែសម្រួល' : 'Edit',
+                      style: const TextStyle(
+                        color: AppleColors.blue,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ],
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         ClipRRect(
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(999),
           child: LinearProgressIndicator(
             value: usedRatio,
-            minHeight: 7,
-            backgroundColor: MonoRedTokens.surfaceElevated,
+            minHeight: 8,
+            backgroundColor: isDark
+                ? Colors.white.withValues(alpha: 0.10)
+                : const Color(0xFFE5E5EA),
             valueColor: AlwaysStoppedAnimation<Color>(barColor),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 8),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
               '${budget.spent.formatted ?? budget.spent.amount.toStringAsFixed(2)} / ${budget.limit.formatted ?? budget.limit.amount.toStringAsFixed(2)}',
-              style: const TextStyle(
-                color: MonoRedTokens.textSecondary,
-                fontSize: MonoRedTokens.captionSize,
-                fontFeatures: MonoRedTokens.tabularNums,
+              style: TextStyle(
+                color: AppleColors.secondaryText(context),
+                fontSize: 12,
+                fontFeatures: AppleColors.tabularNums,
               ),
             ),
             Text(
@@ -929,8 +897,9 @@ class _MonthlyBudgetInline extends StatelessWidget {
                   : '${budget.remainingPercent.toStringAsFixed(0)}% left',
               style: TextStyle(
                 color: barColor,
-                fontSize: MonoRedTokens.captionSize,
+                fontSize: 12,
                 fontWeight: FontWeight.w700,
+                fontFeatures: AppleColors.tabularNums,
               ),
             ),
           ],
@@ -953,6 +922,7 @@ class _WeekSelectorChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -960,13 +930,14 @@ class _WeekSelectorChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? MonoRedTokens.accentRed
-              : MonoRedTokens.surface,
-          borderRadius: BorderRadius.circular(MonoRedTokens.pillRadius),
+              ? AppleColors.blue
+              : AppleColors.cardSurface(context),
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: isSelected
-                ? MonoRedTokens.accentRed
-                : MonoRedTokens.border,
+                ? AppleColors.blue
+                : AppleColors.hairline(context),
+            width: 0.7,
           ),
         ),
         child: Row(
@@ -976,10 +947,10 @@ class _WeekSelectorChip extends StatelessWidget {
               point.weekLabel,
               style: TextStyle(
                 color: isSelected
-                    ? MonoRedTokens.onAccentRed
-                    : MonoRedTokens.textPrimary,
-                fontSize: MonoRedTokens.captionSize,
-                fontWeight: FontWeight.w700,
+                    ? Colors.white
+                    : (isDark ? Colors.white : Colors.black),
+                fontSize: 12.5,
+                fontWeight: FontWeight.w600,
               ),
             ),
             if (point.startDate != null && point.endDate != null) ...[
@@ -988,9 +959,9 @@ class _WeekSelectorChip extends StatelessWidget {
                 '${point.startDate!.substring(8)}-${point.endDate!.substring(8)}',
                 style: TextStyle(
                   color: isSelected
-                      ? MonoRedTokens.onAccentRed.withValues(alpha: 0.85)
-                      : MonoRedTokens.textMuted,
-                  fontSize: 10,
+                      ? Colors.white.withValues(alpha: 0.85)
+                      : AppleColors.secondaryText(context),
+                  fontSize: 10.5,
                 ),
               ),
             ],
@@ -1022,53 +993,58 @@ class _CategoryBreakdownRow extends StatelessWidget {
         _ => Icons.category_rounded,
       };
 
+  Color _colorForKey(String key) => switch (key) {
+        'swap_horiz' => AppleColors.blue,
+        'qr_code' => AppleColors.purple,
+        'receipt_long' => AppleColors.orange,
+        'phone_android' => AppleColors.green,
+        _ => AppleColors.indigo,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final label = localeCode == 'km' ? category.nameKh : category.nameEn;
-    final barColor = isSelected || category.id == 'khqr' || category.id == 'bills'
-        ? MonoRedTokens.accentRed
-        : MonoRedTokens.textPrimary;
+    final tint = isSelected ? AppleColors.blue : _colorForKey(category.iconKey);
 
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 10),
         decoration: BoxDecoration(
-          color: isSelected ? MonoRedTokens.accentRedSoft : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+          color: isSelected
+              ? AppleColors.blue.withValues(alpha: 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Column(
           children: [
             Row(
               children: [
-                CircleAvatar(
-                  radius: 15,
-                  backgroundColor: MonoRedTokens.surfaceElevated,
-                  child: Icon(
-                    _iconForKey(category.iconKey),
-                    size: 16,
-                    color: barColor,
-                  ),
+                AppleIconBadge(
+                  icon: _iconForKey(category.iconKey),
+                  color: tint,
+                  size: 32,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         label,
-                        style: const TextStyle(
-                          color: MonoRedTokens.textPrimary,
-                          fontSize: MonoRedTokens.compactAmountSize,
+                        style: TextStyle(
+                          color: isDark ? Colors.white : Colors.black,
+                          fontSize: 14,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
                       Text(
                         '${category.transactionCount} ${localeCode == 'km' ? 'ប្រតិបត្តិការ' : 'txns'} • ${category.percentage.toStringAsFixed(1)}%',
-                        style: const TextStyle(
-                          color: MonoRedTokens.textSecondary,
-                          fontSize: 11,
+                        style: TextStyle(
+                          color: AppleColors.secondaryText(context),
+                          fontSize: 11.5,
                         ),
                       ),
                     ],
@@ -1077,23 +1053,25 @@ class _CategoryBreakdownRow extends StatelessWidget {
                 Text(
                   category.amount.formatted ??
                       category.amount.amount.toStringAsFixed(2),
-                  style: const TextStyle(
-                    color: MonoRedTokens.textPrimary,
-                    fontSize: MonoRedTokens.compactAmountSize,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : Colors.black,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    fontFeatures: MonoRedTokens.tabularNums,
+                    fontFeatures: AppleColors.tabularNums,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             ClipRRect(
-              borderRadius: BorderRadius.circular(4),
+              borderRadius: BorderRadius.circular(999),
               child: LinearProgressIndicator(
                 value: (category.percentage / 100.0).clamp(0.0, 1.0),
                 minHeight: 5,
-                backgroundColor: MonoRedTokens.surfaceElevated,
-                valueColor: AlwaysStoppedAnimation<Color>(barColor),
+                backgroundColor: isDark
+                    ? Colors.white.withValues(alpha: 0.08)
+                    : const Color(0xFFE5E5EA),
+                valueColor: AlwaysStoppedAnimation<Color>(tint),
               ),
             ),
           ],
@@ -1103,8 +1081,8 @@ class _CategoryBreakdownRow extends StatelessWidget {
   }
 }
 
-class _MonoPeriodPill extends StatelessWidget {
-  const _MonoPeriodPill({
+class _ApplePeriodPill extends StatelessWidget {
+  const _ApplePeriodPill({
     required this.label,
     required this.isSelected,
     required this.onTap,
@@ -1116,31 +1094,33 @@ class _MonoPeriodPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 8),
         decoration: BoxDecoration(
           color: isSelected
-              ? MonoRedTokens.accentWhite
-              : MonoRedTokens.surface,
-          borderRadius: BorderRadius.circular(MonoRedTokens.pillRadius),
+              ? (isDark ? Colors.white : Colors.black)
+              : AppleColors.cardSurface(context),
+          borderRadius: BorderRadius.circular(999),
           border: Border.all(
             color: isSelected
-                ? MonoRedTokens.accentWhite
-                : MonoRedTokens.border,
+                ? Colors.transparent
+                : AppleColors.hairline(context),
+            width: 0.7,
           ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: MonoRedTokens.captionSize,
-            fontWeight: FontWeight.w700,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w600,
             color: isSelected
-                ? MonoRedTokens.onAccentWhite
-                : MonoRedTokens.textSecondary,
+                ? (isDark ? Colors.black : Colors.white)
+                : AppleColors.secondaryText(context),
           ),
         ),
       ),
@@ -1161,15 +1141,16 @@ class _SpendingBarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     if (dailySpending.isEmpty) {
       return Center(
         child: Text(
           localeCode == 'km'
               ? 'មិនទាន់មានកំណត់ត្រាចំណាយ'
               : 'No expenditures recorded',
-          style: const TextStyle(
-            color: MonoRedTokens.textMuted,
-            fontSize: MonoRedTokens.captionSize,
+          style: TextStyle(
+            color: AppleColors.secondaryText(context),
+            fontSize: 13,
           ),
         ),
       );
@@ -1199,9 +1180,13 @@ class _SpendingBarChart extends StatelessWidget {
           barRods: [
             BarChartRodData(
               toY: val,
-              color: MonoRedTokens.expenseBar,
+              gradient: const LinearGradient(
+                begin: Alignment.bottomCenter,
+                end: Alignment.topCenter,
+                colors: [AppleColors.blue, AppleColors.teal],
+              ),
               width: 14,
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(7),
             ),
           ],
         ),
@@ -1219,9 +1204,9 @@ class _SpendingBarChart extends StatelessWidget {
               final dateStr = DateFormat.MMMd(localeCode).format(date);
               return BarTooltipItem(
                 '$dateStr\n${currency.symbol}${rod.toY.toStringAsFixed(2)}',
-                const TextStyle(
-                  color: MonoRedTokens.textPrimary,
-                  fontWeight: FontWeight.bold,
+                TextStyle(
+                  color: isDark ? Colors.white : Colors.black,
+                  fontWeight: FontWeight.w700,
                   fontSize: 12,
                 ),
               );
@@ -1248,9 +1233,9 @@ class _SpendingBarChart extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
                     DateFormat.E(localeCode).format(date),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11,
-                      color: MonoRedTokens.textMuted,
+                      color: AppleColors.secondaryText(context),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1280,10 +1265,11 @@ class _AnalyticsTxRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isIncoming = tx.isIncomingFor(activeAccountId);
     final amountSign = isIncoming ? '+' : '-';
     final amountColor =
-        isIncoming ? MonoRedTokens.textPrimary : MonoRedTokens.accentRed;
+        isIncoming ? AppleColors.green : (isDark ? Colors.white : Colors.black);
     final formattedDate =
         DateFormat.MMMd(localeCode).add_jm().format(tx.createdAt.toLocal());
     final title = tx.effectiveCounterparty;
@@ -1292,7 +1278,6 @@ class _AnalyticsTxRow extends StatelessWidget {
         : formattedDate;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(14),
       onTap: () {
         Navigator.of(context).push(
           MaterialPageRoute(
@@ -1304,21 +1289,15 @@ class _AnalyticsTxRow extends StatelessWidget {
         );
       },
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
-            CircleAvatar(
-              radius: 19,
-              backgroundColor: isIncoming
-                  ? MonoRedTokens.surfaceElevated
-                  : MonoRedTokens.accentRedSoft,
-              child: Icon(
-                isIncoming ? Icons.south_west_rounded : Icons.north_east_rounded,
-                size: 16,
-                color: isIncoming
-                    ? MonoRedTokens.textPrimary
-                    : MonoRedTokens.accentRed,
-              ),
+            AppleIconBadge(
+              icon: isIncoming
+                  ? Icons.south_west_rounded
+                  : Icons.north_east_rounded,
+              color: isIncoming ? AppleColors.green : AppleColors.red,
+              size: 36,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -1329,9 +1308,9 @@ class _AnalyticsTxRow extends StatelessWidget {
                     title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: MonoRedTokens.textPrimary,
-                      fontSize: MonoRedTokens.bodySize,
+                    style: TextStyle(
+                      color: isDark ? Colors.white : Colors.black,
+                      fontSize: 14.5,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1340,9 +1319,9 @@ class _AnalyticsTxRow extends StatelessWidget {
                     subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: MonoRedTokens.textSecondary,
-                      fontSize: MonoRedTokens.captionSize,
+                    style: TextStyle(
+                      color: AppleColors.secondaryText(context),
+                      fontSize: 12,
                     ),
                   ),
                 ],
@@ -1354,8 +1333,8 @@ class _AnalyticsTxRow extends StatelessWidget {
               style: TextStyle(
                 color: amountColor,
                 fontWeight: FontWeight.w700,
-                fontSize: MonoRedTokens.bodySize,
-                fontFeatures: MonoRedTokens.tabularNums,
+                fontSize: 14.5,
+                fontFeatures: AppleColors.tabularNums,
               ),
             ),
           ],

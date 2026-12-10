@@ -15,20 +15,10 @@ class AuthSplashScreen extends ConsumerWidget {
     final isKm = Localizations.localeOf(context).languageCode == 'km';
 
     return Scaffold(
-      backgroundColor: const Color(0xFF070B14),
-      body: Container(
+      backgroundColor: Colors.transparent,
+      body: SizedBox(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(0, -0.18),
-            radius: 0.9,
-            colors: [
-              Color(0xFF10254A),
-              Color(0xFF070B14),
-            ],
-          ),
-        ),
         child: SafeArea(
           child: authAsync.hasError
               ? AsyncStateView<AuthStateSnapshot>(
@@ -60,8 +50,8 @@ class AuthSplashScreen extends ConsumerWidget {
                             borderRadius: BorderRadius.circular(32),
                             boxShadow: [
                               BoxShadow(
-                                color: const Color(0xFF38BDF8)
-                                    .withValues(alpha: 0.28),
+                                color: const Color(0xFFA855F7)
+                                    .withValues(alpha: 0.34),
                                 blurRadius: 36,
                                 spreadRadius: 2,
                               ),

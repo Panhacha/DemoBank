@@ -7,6 +7,7 @@ import 'package:demo_bank_app/features/transfer/domain/saved_contact.dart';
 import 'package:demo_bank_app/features/transfer/domain/transfer_failure.dart';
 import 'package:demo_bank_app/features/transfer/domain/transfer_receipt.dart';
 import 'package:demo_bank_app/features/transfer/presentation/transfer_providers.dart';
+import 'package:demo_bank_app/features/transfer/presentation/widgets/split_transfer_keypad.dart';
 import 'package:demo_bank_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,8 +28,8 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
   final _noteController = TextEditingController();
 
   String? _selectedFromAccountId;
-  String _selectedBankCode = 'DEMO';
   bool _isLookingUp = false;
+  bool _hideBalance = false;
   RecipientLookup? _lookupResult;
   String? _lookupError;
   String? _lastLookedUpAccountNo;
@@ -80,16 +81,7 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
 
     try {
       final repo = ref.read(transferRepositoryProvider);
-      final selectedCurrency =
-          _resolveSelectedAccount(ref.read(accountsProvider).asData?.value ?? const [])
-              ?.currency;
-      final result = _selectedBankCode == 'DEMO'
-          ? await repo.lookupAccount(clean)
-          : await repo.lookupPartnerAccount(
-              bankCode: _selectedBankCode,
-              accountNo: clean,
-              currency: selectedCurrency,
-            );
+      final result = await repo.lookupAccount(clean);
       if (!mounted) return;
       if (_accountController.text.replaceAll(RegExp(r'\s+'), '') != clean) {
         return;
@@ -207,68 +199,32 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
   }
 
   Widget _buildQuickAmountChip(String amountVal, String label) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     final isSelected = _amountController.text.trim() == amountVal;
 
     return ActionChip(
+      visualDensity: VisualDensity.compact,
+      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
       label: Text(label),
       labelStyle: TextStyle(
         fontSize: 12,
         fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-        color: isSelected
-            ? Colors.white
-            : (isDark ? const Color(0xFFCBD5E1) : theme.colorScheme.onSurface),
+        color: isSelected ? Colors.white : const Color(0xFF1F2937),
       ),
-      backgroundColor: isSelected
-          ? (isDark ? const Color(0xFF0EA5E9) : theme.colorScheme.primary)
-          : (isDark
-              ? const Color(0xFF0B1220)
-              : theme.colorScheme.surfaceContainerHighest),
+      backgroundColor:
+          isSelected ? const Color(0xFF1E1B2E) : const Color(0xFFF3F2EF),
       side: BorderSide(
-        color: isSelected
-            ? const Color(0xFF38BDF8)
-            : (isDark
-                ? Colors.white.withValues(alpha: 0.12)
-                : Colors.transparent),
+        color: isSelected ? const Color(0xFF1E1B2E) : const Color(0xFFE5E7EB),
       ),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
+      shape: const StadiumBorder(),
       onPressed: () {
-        _amountController.text = amountVal;
+        _amountController.value = TextEditingValue(
+          text: amountVal,
+          selection: TextSelection.collapsed(offset: amountVal.length),
+        );
         _formKey.currentState?.validate();
         setState(() {});
       },
-    );
-  }
-
-  Widget _buildSectionCard({
-    required BuildContext context,
-    required Widget child,
-  }) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: const EdgeInsets.all(16),
-      margin: const EdgeInsets.only(bottom: 14),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF0E1628) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: isDark
-              ? Colors.white.withValues(alpha: 0.08)
-              : Colors.black.withValues(alpha: 0.06),
-        ),
-        boxShadow: [
-          if (isDark)
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.22),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-        ],
-      ),
-      child: child,
     );
   }
 
@@ -285,743 +241,1082 @@ class _TransferScreenState extends ConsumerState<TransferScreen> {
     final contactsAsync = ref.watch(contactsProvider);
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF070B14) : null,
-      appBar: AppBar(
-        backgroundColor: isDark ? const Color(0xFF070B14) : null,
-        surfaceTintColor: Colors.transparent,
-        title: Text(
-          l10n.transferTitle,
-          style: theme.textTheme.titleLarge?.copyWith(
-            fontWeight: FontWeight.w700,
-          ),
-        ),
-      ),
-      body: SafeArea(
-        child: accountsAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(l10n.accountsLoadError, textAlign: TextAlign.center),
-                  const SizedBox(height: 12),
-                  FilledButton.tonal(
-                    onPressed: () =>
-                        ref.read(accountsProvider.notifier).refresh(),
-                    child: Text(l10n.lookupRecipientButton),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          data: (accounts) {
-            final selectedAccount = _resolveSelectedAccount(accounts);
-            if (selectedAccount == null) {
-              return Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(l10n.noAccountsEmpty, textAlign: TextAlign.center),
+      backgroundColor: isDark ? Colors.transparent : const Color(0xFF150F24),
+      body: Container(
+        decoration: isDark
+            ? null
+            : const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0xFF140E24),
+                    Color(0xFF23173D),
+                    Color(0xFF150F24),
+                  ],
                 ),
-              );
-            }
-
-            final compatError = _recipientCompatibilityError(
-              l10n,
-              selectedAccount,
-              _lookupResult,
-            );
-            final canProceed = _lookupResult != null &&
-                compatError == null &&
-                !_isLookingUp;
-
-            return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              child: Form(
-                key: _formKey,
+              ),
+        child: SafeArea(
+          bottom: false,
+          child: accountsAsync.when(
+            loading: () => const Center(
+              child: CircularProgressIndicator(color: Colors.white),
+            ),
+            error: (_, _) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Section 1: From Account Card
-                    _buildSectionCard(
-                      context: context,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(6),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0EA5E9)
-                                      .withValues(alpha: 0.15),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Icon(
-                                  Icons.account_balance_wallet_outlined,
-                                  size: 16,
-                                  color: isDark
-                                      ? const Color(0xFF38BDF8)
-                                      : colorScheme.primary,
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                l10n.fromAccountLabel,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          Column(
-                            children: [
-                              for (var i = 0; i < accounts.length; i++) ...[
-                                if (i > 0) const SizedBox(height: 8),
-                                Builder(
-                                  builder: (context) {
-                                    final account = accounts[i];
-                                    final isSelected =
-                                        account.id == selectedAccount.id;
-                                    final isUsd =
-                                        account.currency == CurrencyCode.usd;
-                                    final badgeColor = isUsd
-                                        ? const Color(0xFF38BDF8)
-                                        : const Color(0xFF10B981);
-                                    return InkWell(
-                                      borderRadius: BorderRadius.circular(14),
-                                      onTap: () {
-                                        setState(() {
-                                          _selectedFromAccountId = account.id;
-                                        });
-                                      },
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 11,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: isSelected
-                                              ? (isDark
-                                                  ? const Color(0xFF0EA5E9)
-                                                      .withValues(alpha: 0.14)
-                                                  : colorScheme.primary
-                                                      .withValues(alpha: 0.08))
-                                              : (isDark
-                                                  ? const Color(0xFF0B1220)
-                                                  : colorScheme
-                                                      .surfaceContainerHighest
-                                                      .withValues(alpha: 0.5)),
-                                          borderRadius:
-                                              BorderRadius.circular(14),
-                                          border: Border.all(
-                                            color: isSelected
-                                                ? (isDark
-                                                    ? const Color(0xFF38BDF8)
-                                                    : colorScheme.primary)
-                                                : (isDark
-                                                    ? Colors.white
-                                                        .withValues(alpha: 0.08)
-                                                    : Colors.black12),
-                                            width: isSelected ? 1.4 : 1,
-                                          ),
-                                        ),
-                                        child: Row(
-                                          children: [
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 8,
-                                                vertical: 5,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: badgeColor.withValues(
-                                                  alpha: 0.16,
-                                                ),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: Text(
-                                                account.currency.code,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w800,
-                                                  color: badgeColor,
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 10),
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                children: [
-                                                  Text(
-                                                    account.balance.format(
-                                                      locale: locale,
-                                                    ),
-                                                    style: theme
-                                                        .textTheme.titleSmall
-                                                        ?.copyWith(
-                                                      fontWeight:
-                                                          FontWeight.w800,
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                    account.formattedAccountNo,
-                                                    style: theme
-                                                        .textTheme.labelSmall
-                                                        ?.copyWith(
-                                                      color: isDark
-                                                          ? const Color(
-                                                              0xFF94A3B8)
-                                                          : colorScheme
-                                                              .onSurfaceVariant,
-                                                      letterSpacing: 0.4,
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                            Icon(
-                                              isSelected
-                                                  ? Icons.check_circle_rounded
-                                                  : Icons
-                                                      .radio_button_unchecked,
-                                              size: 20,
-                                              color: isSelected
-                                                  ? (isDark
-                                                      ? const Color(0xFF38BDF8)
-                                                      : colorScheme.primary)
-                                                  : (isDark
-                                                      ? Colors.white24
-                                                      : Colors.black26),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ],
-                            ],
-                          ),
-                          // Quick-select user's other active accounts of the same currency
-                          Builder(
-                            builder: (context) {
-                              final ownOtherSameCurrency = accounts
-                                  .where(
-                                    (a) =>
-                                        a.id != selectedAccount.id &&
-                                        a.status == AccountStatus.active &&
-                                        a.currency == selectedAccount.currency,
-                                  )
-                                  .toList();
-                              if (ownOtherSameCurrency.isEmpty) {
-                                return const SizedBox.shrink();
-                              }
-                              return Padding(
-                                padding: const EdgeInsets.only(top: 14),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      isKm
-                                          ? 'ផ្ទេរទៅគណនីផ្ទាល់ខ្លួន (${selectedAccount.currency.code})'
-                                          : 'My Other Accounts (${selectedAccount.currency.code})',
-                                      style: theme.textTheme.labelMedium?.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark ? Colors.white70 : colorScheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 8),
-                                    Wrap(
-                                      spacing: 8,
-                                      runSpacing: 8,
-                                      children: ownOtherSameCurrency.map((acc) {
-                                        final labelName =
-                                            acc.nickname?.isNotEmpty == true
-                                                ? acc.nickname!
-                                                : acc.formattedAccountNo;
-                                        return ActionChip(
-                                          avatar: Icon(
-                                            Icons.account_balance_wallet_outlined,
-                                            size: 16,
-                                            color: isDark ? Colors.white : null,
-                                          ),
-                                          label: Text(
-                                            '$labelName (${acc.formattedAccountNo})',
-                                          ),
-                                          onPressed: () {
-                                            _accountController.text = acc.accountNo;
-                                            _performLookup(acc.accountNo);
-                                          },
-                                        );
-                                      }).toList(),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
+                    Text(
+                      l10n.accountsLoadError,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white),
                     ),
-
-                    // Section 2: Recipient & Contacts Card
-                    _buildSectionCard(
-                      context: context,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.person_outline_rounded,
-                                size: 18,
-                                color: isDark ? Colors.white70 : colorScheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  l10n.savedContactsTitle,
-                                  style: theme.textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                              TextButton.icon(
-                                onPressed: _openAddContactDialog,
-                                icon: Icon(
-                                  Icons.person_add_alt_1,
-                                  size: 16,
-                                  color: isDark ? Colors.white : null,
-                                ),
-                                label: Text(l10n.addContactTitle),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          contactsAsync.when(
-                            loading: () => const LinearProgressIndicator(),
-                            error: (_, _) => Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: colorScheme.errorContainer.withValues(alpha: 0.4),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(
-                                      l10n.transferErrorUnknown,
-                                      style: theme.textTheme.bodySmall,
-                                    ),
-                                  ),
-                                  TextButton(
-                                    onPressed: () =>
-                                        ref.read(contactsProvider.notifier).refresh(),
-                                    child: Text(l10n.lookupRecipientButton),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            data: (contacts) {
-                              if (contacts.isEmpty) {
-                                return Padding(
-                                  padding: const EdgeInsets.symmetric(vertical: 4),
-                                  child: Text(
-                                    l10n.savedContactsEmpty,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
-                                  ),
-                                );
-                              }
-                              return Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: contacts.map((contact) {
-                                  return InputChip(
-                                    avatar: Icon(
-                                      Icons.person_outline,
-                                      size: 18,
-                                      color: isDark ? Colors.white : null,
-                                    ),
-                                    label: Text(
-                                      '${contact.contactName} (${contact.formattedAccountNo})',
-                                    ),
-                                    onPressed: () => _selectContact(contact),
-                                    deleteButtonTooltipMessage:
-                                        l10n.deleteContactTooltip,
-                                    onDeleted: () => ref
-                                        .read(contactsProvider.notifier)
-                                        .deleteContact(contact.id),
-                                  );
-                                }).toList(),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 14),
-                          // Bank selector: Internal Demo Bank vs Partner MYBANK
-                          Text(
-                            isKm ? 'ធនាគារទទួលប្រាក់' : 'Destination Bank',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                              color: isDark
-                                  ? Colors.white70
-                                  : colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            children: [
-                              ChoiceChip(
-                                label: Text(
-                                  isKm ? 'Demo Bank (ក្នុងធនាគារ)' : 'Demo Bank',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: _selectedBankCode == 'DEMO'
-                                        ? Colors.white
-                                        : (isDark
-                                            ? Colors.white70
-                                            : colorScheme.onSurface),
-                                  ),
-                                ),
-                                selected: _selectedBankCode == 'DEMO',
-                                selectedColor: const Color(0xFF0EA5E9),
-                                backgroundColor: isDark
-                                    ? const Color(0xFF0B1220)
-                                    : colorScheme.surfaceContainerHighest,
-                                onSelected: (_) {
-                                  if (_selectedBankCode == 'DEMO') return;
-                                  setState(() {
-                                    _selectedBankCode = 'DEMO';
-                                    _lookupResult = null;
-                                    _lookupError = null;
-                                    _lastLookedUpAccountNo = null;
-                                  });
-                                },
-                              ),
-                              const SizedBox(width: 8),
-                              ChoiceChip(
-                                label: Text(
-                                  isKm ? 'My Bank (MYBANK)' : 'My Bank (MYBANK)',
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w700,
-                                    color: _selectedBankCode == 'MYBANK'
-                                        ? Colors.white
-                                        : (isDark
-                                            ? Colors.white70
-                                            : colorScheme.onSurface),
-                                  ),
-                                ),
-                                selected: _selectedBankCode == 'MYBANK',
-                                selectedColor: const Color(0xFF0EA5E9),
-                                backgroundColor: isDark
-                                    ? const Color(0xFF0B1220)
-                                    : colorScheme.surfaceContainerHighest,
-                                onSelected: (_) {
-                                  if (_selectedBankCode == 'MYBANK') return;
-                                  setState(() {
-                                    _selectedBankCode = 'MYBANK';
-                                    _lookupResult = null;
-                                    _lookupError = null;
-                                    _lastLookedUpAccountNo = null;
-                                  });
-                                },
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 14),
-                          // Recipient account field + verify button
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(
-                                child: TextFormField(
-                                  controller: _accountController,
-                                  onChanged: _onAccountTextChanged,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                    LengthLimitingTextInputFormatter(9),
-                                  ],
-                                  decoration: InputDecoration(
-                                    labelText: l10n.toAccountLabel,
-                                    hintText: l10n.toAccountHint,
-                                    prefixIcon: Icon(
-                                      Icons.account_balance_outlined,
-                                      color: isDark ? Colors.white70 : null,
-                                    ),
-                                  ),
-                                  validator: (value) {
-                                    final clean =
-                                        (value ?? '').replaceAll(RegExp(r'\s+'), '');
-                                    if (clean.length != 9) {
-                                      return l10n.validationAccountNo;
-                                    }
-                                    return null;
-                                  },
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              SizedBox(
-                                height: 54,
-                                child: FilledButton(
-                                  style: FilledButton.styleFrom(
-                                    minimumSize: const Size(0, 54),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 16,
-                                    ),
-                                    backgroundColor: isDark
-                                        ? const Color(0xFF0EA5E9)
-                                            .withValues(alpha: 0.2)
-                                        : colorScheme.secondaryContainer,
-                                    foregroundColor: isDark
-                                        ? const Color(0xFF38BDF8)
-                                        : colorScheme.onSecondaryContainer,
-                                    side: BorderSide(
-                                      color: isDark
-                                          ? const Color(0xFF38BDF8)
-                                              .withValues(alpha: 0.45)
-                                          : Colors.transparent,
-                                    ),
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(16),
-                                    ),
-                                  ),
-                                  onPressed:
-                                      _isLookingUp ? null : () => _performLookup(),
-                                  child: _isLookingUp
-                                      ? const SizedBox(
-                                          width: 18,
-                                          height: 18,
-                                          child: CircularProgressIndicator(
-                                            strokeWidth: 2,
-                                          ),
-                                        )
-                                      : Text(
-                                          l10n.lookupRecipientButton,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w700,
-                                          ),
-                                        ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          if (_lookupError != null || _lookupResult != null) ...[
-                            const SizedBox(height: 12),
-                            if (_lookupError != null)
-                              _FeedbackCard(
-                                icon: Icons.error_outline,
-                                backgroundColor: colorScheme.errorContainer,
-                                foregroundColor: colorScheme.onErrorContainer,
-                                title: _lookupError!,
-                              )
-                            else if (_lookupResult != null && compatError != null)
-                              _FeedbackCard(
-                                icon: Icons.warning_amber_rounded,
-                                backgroundColor: colorScheme.errorContainer,
-                                foregroundColor: colorScheme.onErrorContainer,
-                                title: compatError,
-                                subtitle:
-                                    '${_lookupResult!.ownerName} • ${_lookupResult!.formattedAccountNo}',
-                              )
-                            else if (_lookupResult != null)
-                              _FeedbackCard(
-                                icon: Icons.verified_user_outlined,
-                                backgroundColor: isDark
-                                    ? const Color(0xFF064E3B)
-                                        .withValues(alpha: 0.45)
-                                    : colorScheme.primaryContainer,
-                                foregroundColor: isDark
-                                    ? const Color(0xFF34D399)
-                                    : colorScheme.onPrimaryContainer,
-                                title: _lookupResult!.ownerName,
-                                subtitle:
-                                    '${l10n.recipientVerifiedLabel} • ${_lookupResult!.formattedAccountNo} (${_lookupResult!.currency.code})',
-                              ),
-                          ],
-                        ],
-                      ),
-                    ),
-
-                    // Section 3: Amount & Note Card
-                    _buildSectionCard(
-                      context: context,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.payments_outlined,
-                                size: 18,
-                                color: isDark ? Colors.white70 : colorScheme.primary,
-                              ),
-                              const SizedBox(width: 8),
-                              Text(
-                                l10n.amountLabel,
-                                style: theme.textTheme.titleSmall?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 12),
-                          // Amount input
-                          TextFormField(
-                            controller: _amountController,
-                            onChanged: (_) => setState(() {}),
-                            keyboardType:
-                                const TextInputType.numberWithOptions(decimal: true),
-                            inputFormatters: [
-                              FilteringTextInputFormatter.allow(
-                                RegExp(r'^\d*\.?\d{0,2}'),
-                              ),
-                            ],
-                            decoration: InputDecoration(
-                              labelText: l10n.amountLabel,
-                              prefixText: '${selectedAccount.currency.symbol} ',
-                              prefixIcon: Icon(
-                                Icons.attach_money_rounded,
-                                color: isDark ? Colors.white70 : null,
-                              ),
-                            ),
-                            validator: (value) {
-                              final raw = (value ?? '').trim();
-                              if (raw.isEmpty) return l10n.validationInvalidAmount;
-                              try {
-                                final parsed = Money.parse(
-                                  raw,
-                                  selectedAccount.currency,
-                                );
-                                if (parsed.minorUnits <= BigInt.zero) {
-                                  return l10n.validationInvalidAmount;
-                                }
-                                return null;
-                              } on FormatException {
-                                return l10n.validationInvalidAmount;
-                              }
-                            },
-                          ),
-                          const SizedBox(height: 8),
-                          // Available balance reminder & quick amount presets
-                          Row(
-                            children: [
-                              Text(
-                                isKm
-                                    ? 'សមតុល្យដែលអាចផ្ទេរបាន: '
-                                    : 'Available to transfer: ',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: isDark
-                                      ? Colors.white60
-                                      : colorScheme.onSurfaceVariant,
-                                  fontSize: 12,
-                                ),
-                              ),
-                              Text(
-                                selectedAccount.effectiveAvailableBalance.format(locale: locale),
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: isDark ? Colors.white : colorScheme.primary,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Wrap(
-                            spacing: 8,
-                            runSpacing: 8,
-                            children: [
-                              if (selectedAccount.currency == CurrencyCode.usd) ...[
-                                _buildQuickAmountChip('10', '\$10'),
-                                _buildQuickAmountChip('20', '\$20'),
-                                _buildQuickAmountChip('50', '\$50'),
-                                _buildQuickAmountChip('100', '\$100'),
-                              ] else ...[
-                                _buildQuickAmountChip('20000', '20,000 ៛'),
-                                _buildQuickAmountChip('40000', '40,000 ៛'),
-                                _buildQuickAmountChip('100000', '100,000 ៛'),
-                                _buildQuickAmountChip('200000', '200,000 ៛'),
-                              ],
-                              _buildQuickAmountChip(
-                                selectedAccount.effectiveAvailableBalance
-                                    .toDecimalString(),
-                                isKm ? 'ទាំងអស់' : 'All',
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          // Optional note
-                          TextFormField(
-                            controller: _noteController,
-                            maxLength: 100,
-                            textCapitalization: TextCapitalization.sentences,
-                            decoration: InputDecoration(
-                              labelText: l10n.noteLabel,
-                              hintText: l10n.noteHint,
-                              prefixIcon: Icon(
-                                Icons.notes_outlined,
-                                color: isDark ? Colors.white70 : null,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    if (!canProceed && !_isLookingUp && _lookupError == null && compatError == null)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 12),
-                        child: Text(
-                          isKm
-                              ? 'សូមបញ្ចូលលេខគណនីអ្នកទទួល ៩ ខ្ទង់ (រូបិយប័ណ្ណ ${selectedAccount.currency.code}) ហើយចុច «ផ្ទៀងផ្ទាត់» ជាមុនសិន។'
-                              : 'Enter a valid 9-digit ${selectedAccount.currency.code} recipient account number and verify it first.',
-                          textAlign: TextAlign.center,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: isDark ? Colors.white60 : colorScheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-
-                    FilledButton(
-                      onPressed: canProceed
-                          ? () => _onReviewPressed(selectedAccount)
-                          : null,
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(vertical: 16),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        backgroundColor:
-                            isDark ? const Color(0xFF0EA5E9) : null,
-                        foregroundColor: Colors.white,
-                        disabledBackgroundColor:
-                            isDark ? const Color(0xFF1E293B) : null,
-                        disabledForegroundColor:
-                            isDark ? const Color(0xFF64748B) : null,
-                      ),
-                      child: Text(
-                        l10n.reviewTransferButton,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          fontSize: 15,
-                        ),
-                      ),
+                    const SizedBox(height: 12),
+                    FilledButton.tonal(
+                      onPressed: () =>
+                          ref.read(accountsProvider.notifier).refresh(),
+                      child: Text(l10n.lookupRecipientButton),
                     ),
                   ],
                 ),
               ),
-            );
-          },
+            ),
+            data: (accounts) {
+              final selectedAccount = _resolveSelectedAccount(accounts);
+              if (selectedAccount == null) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(
+                      l10n.noAccountsEmpty,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white),
+                    ),
+                  ),
+                );
+              }
+
+              final compatError = _recipientCompatibilityError(
+                l10n,
+                selectedAccount,
+                _lookupResult,
+              );
+              final canProceed = _lookupResult != null &&
+                  compatError == null &&
+                  !_isLookingUp;
+              final initials = formatRecipientInitials(_lookupResult?.ownerName);
+              final isUsdSource = selectedAccount.currency == CurrencyCode.usd;
+
+              return Form(
+                key: _formKey,
+                child: LayoutBuilder(
+                  builder: (context, constraints) => SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: constraints.maxHeight,
+                      ),
+                      child: IntrinsicHeight(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // ─── TOP DARK CLEAN FROM & TO CARDS ───
+                            Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(16, 8, 16, 14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  // Top Header Bar
+                                  Row(
+                                    children: [
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(18),
+                                        onTap: () {
+                                          if (context.canPop()) {
+                                            context.pop();
+                                          } else {
+                                            context.go(AppRoutes.home);
+                                          }
+                                        },
+                                        child: Container(
+                                          width: 34,
+                                          height: 34,
+                                          decoration: BoxDecoration(
+                                            color: Colors.white
+                                                .withValues(alpha: 0.12),
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: const Icon(
+                                            Icons.chevron_left_rounded,
+                                            color: Colors.white,
+                                            size: 22,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          l10n.transferTitle,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontSize: 18,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(8),
+                                        child: Image.asset(
+                                          'assets/images/bank_logo.png',
+                                          width: 28,
+                                          height: 28,
+                                          errorBuilder: (_, _, _) =>
+                                              const SizedBox(
+                                            width: 28,
+                                            height: 28,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 12),
+
+                                  // Card 1: Source Wallet ("From Account")
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(16),
+                                    onTap: () => showSplitSourceAccountPicker(
+                                      context: context,
+                                      accounts: accounts,
+                                      selectedAccount: selectedAccount,
+                                      locale: locale,
+                                      isKm: isKm,
+                                      onSelected: (account) => setState(() {
+                                        _selectedFromAccountId = account.id;
+                                      }),
+                                    ),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.08),
+                                        borderRadius: BorderRadius.circular(16),
+                                        border: Border.all(
+                                          color: Colors.white
+                                              .withValues(alpha: 0.14),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: (isUsdSource
+                                                      ? const Color(0xFF38BDF8)
+                                                      : const Color(0xFF34D399))
+                                                  .withValues(alpha: 0.18),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                            ),
+                                            child: Text(
+                                              selectedAccount.currency.code,
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w800,
+                                                color: isUsdSource
+                                                    ? const Color(0xFF38BDF8)
+                                                    : const Color(0xFF34D399),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  l10n.fromAccountLabel,
+                                                  style: const TextStyle(
+                                                    color: Colors.white60,
+                                                    fontSize: 11,
+                                                    fontWeight: FontWeight.w500,
+                                                  ),
+                                                ),
+                                                Row(
+                                                  children: [
+                                                    Text(
+                                                      selectedAccount
+                                                          .formattedAccountNo,
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontSize: 13.5,
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                      ),
+                                                    ),
+                                                    if (accounts.length > 1)
+                                                      const Icon(
+                                                        Icons
+                                                            .arrow_drop_down_rounded,
+                                                        color:
+                                                            Color(0xFFD99B26),
+                                                        size: 18,
+                                                      ),
+                                                  ],
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          Text(
+                                            _hideBalance
+                                                ? '••••••'
+                                                : selectedAccount
+                                                    .effectiveAvailableBalance
+                                                    .format(locale: locale),
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          GestureDetector(
+                                            onTap: () => setState(() {
+                                              _hideBalance = !_hideBalance;
+                                            }),
+                                            child: Padding(
+                                              padding: const EdgeInsets.all(4),
+                                              child: Icon(
+                                                _hideBalance
+                                                    ? Icons
+                                                        .visibility_off_outlined
+                                                    : Icons.visibility_outlined,
+                                                color: Colors.white70,
+                                                size: 17,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+
+                                  // Card 2: Recipient ("To Account") & Contacts
+                                  Container(
+                                    padding: const EdgeInsets.all(12),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors.black.withValues(alpha: 0.28),
+                                      borderRadius: BorderRadius.circular(18),
+                                      border: Border.all(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.14),
+                                      ),
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        if (_lookupResult != null &&
+                                            compatError == null) ...[
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 8,
+                                            ),
+                                            margin: const EdgeInsets.only(
+                                              bottom: 10,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF064E3B)
+                                                  .withValues(alpha: 0.65),
+                                              borderRadius:
+                                                  BorderRadius.circular(14),
+                                              border: Border.all(
+                                                color: const Color(0xFF34D399)
+                                                    .withValues(alpha: 0.35),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Container(
+                                                  width: 36,
+                                                  height: 36,
+                                                  decoration:
+                                                      const BoxDecoration(
+                                                    color: Color(0xFF722F56),
+                                                    shape: BoxShape.circle,
+                                                  ),
+                                                  alignment: Alignment.center,
+                                                  child: Text(
+                                                    initials,
+                                                    style: const TextStyle(
+                                                      color: Colors.white,
+                                                      fontSize: 13.5,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 10),
+                                                Expanded(
+                                                  child: Column(
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text(
+                                                        _lookupResult!
+                                                            .ownerName,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 14,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                                      Text(
+                                                        '${l10n.recipientVerifiedLabel} • ${_lookupResult!.formattedAccountNo} (${_lookupResult!.currency.code})',
+                                                        style: const TextStyle(
+                                                          color:
+                                                              Color(0xFF34D399),
+                                                          fontSize: 11.5,
+                                                          fontWeight:
+                                                              FontWeight.w600,
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                                IconButton(
+                                                  visualDensity:
+                                                      VisualDensity.compact,
+                                                  padding: EdgeInsets.zero,
+                                                  constraints:
+                                                      const BoxConstraints(
+                                                    minWidth: 28,
+                                                    minHeight: 28,
+                                                  ),
+                                                  onPressed: () {
+                                                    _accountController.clear();
+                                                    setState(() {
+                                                      _lookupResult = null;
+                                                      _lookupError = null;
+                                                      _lastLookedUpAccountNo =
+                                                          null;
+                                                    });
+                                                  },
+                                                  icon: const Icon(
+                                                    Icons.close_rounded,
+                                                    color: Colors.white70,
+                                                    size: 18,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ],
+
+                                        // TextFormField #0: Recipient Account + Verify Button
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Expanded(
+                                              child: TextFormField(
+                                                controller: _accountController,
+                                                onChanged:
+                                                    _onAccountTextChanged,
+                                                keyboardType:
+                                                    TextInputType.number,
+                                                style: const TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 14.5,
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                                inputFormatters: [
+                                                  FilteringTextInputFormatter
+                                                      .digitsOnly,
+                                                  LengthLimitingTextInputFormatter(
+                                                    9,
+                                                  ),
+                                                ],
+                                                decoration: InputDecoration(
+                                                  isDense: true,
+                                                  contentPadding:
+                                                      const EdgeInsets
+                                                          .symmetric(
+                                                    horizontal: 12,
+                                                    vertical: 11,
+                                                  ),
+                                                  labelText:
+                                                      l10n.toAccountLabel,
+                                                  hintText: l10n.toAccountHint,
+                                                  labelStyle: const TextStyle(
+                                                    color: Colors.white70,
+                                                    fontSize: 13,
+                                                  ),
+                                                  hintStyle: const TextStyle(
+                                                    color: Colors.white38,
+                                                    fontSize: 13,
+                                                  ),
+                                                  filled: true,
+                                                  fillColor: Colors.white
+                                                      .withValues(alpha: 0.08),
+                                                  prefixIcon: const Icon(
+                                                    Icons
+                                                        .account_balance_outlined,
+                                                    color: Colors.white70,
+                                                    size: 18,
+                                                  ),
+                                                  enabledBorder:
+                                                      OutlineInputBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      12,
+                                                    ),
+                                                    borderSide: BorderSide(
+                                                      color: Colors.white
+                                                          .withValues(
+                                                        alpha: 0.18,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  focusedBorder:
+                                                      OutlineInputBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      12,
+                                                    ),
+                                                    borderSide:
+                                                        const BorderSide(
+                                                      color: Color(0xFF38BDF8),
+                                                    ),
+                                                  ),
+                                                ),
+                                                validator: (value) {
+                                                  final clean = (value ?? '')
+                                                      .replaceAll(
+                                                    RegExp(r'\s+'),
+                                                    '',
+                                                  );
+                                                  if (clean.length != 9) {
+                                                    return l10n
+                                                        .validationAccountNo;
+                                                  }
+                                                  return null;
+                                                },
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            SizedBox(
+                                              height: 45,
+                                              child: FilledButton(
+                                                style: FilledButton.styleFrom(
+                                                  minimumSize:
+                                                      const Size(0, 45),
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 14,
+                                                  ),
+                                                  backgroundColor:
+                                                      const Color(0xFF0EA5E9),
+                                                  foregroundColor: Colors.white,
+                                                  shape: RoundedRectangleBorder(
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                      12,
+                                                    ),
+                                                  ),
+                                                ),
+                                                onPressed: _isLookingUp
+                                                    ? null
+                                                    : () => _performLookup(),
+                                                child: _isLookingUp
+                                                    ? const SizedBox(
+                                                        width: 16,
+                                                        height: 16,
+                                                        child:
+                                                            CircularProgressIndicator(
+                                                          strokeWidth: 2,
+                                                          color: Colors.white,
+                                                        ),
+                                                      )
+                                                    : Text(
+                                                        l10n.lookupRecipientButton,
+                                                        style: const TextStyle(
+                                                          fontSize: 13,
+                                                          fontWeight:
+                                                              FontWeight.w700,
+                                                        ),
+                                                      ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+
+                                        // Contacts Row + Inline "+ Add Contact" Pill
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: contactsAsync.when(
+                                                loading: () =>
+                                                    const LinearProgressIndicator(),
+                                                error: (_, _) => TextButton(
+                                                  style: TextButton.styleFrom(
+                                                    minimumSize: Size.zero,
+                                                    padding: EdgeInsets.zero,
+                                                    tapTargetSize:
+                                                        MaterialTapTargetSize
+                                                            .shrinkWrap,
+                                                  ),
+                                                  onPressed: () => ref
+                                                      .read(
+                                                        contactsProvider
+                                                            .notifier,
+                                                      )
+                                                      .refresh(),
+                                                  child: Text(
+                                                    l10n.lookupRecipientButton,
+                                                  ),
+                                                ),
+                                                data: (contacts) {
+                                                  if (contacts.isEmpty) {
+                                                    return Text(
+                                                      l10n.savedContactsEmpty,
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: const TextStyle(
+                                                        color: Colors.white60,
+                                                        fontSize: 11.5,
+                                                      ),
+                                                    );
+                                                  }
+                                                  return SingleChildScrollView(
+                                                    scrollDirection:
+                                                        Axis.horizontal,
+                                                    child: Row(
+                                                      children:
+                                                          contacts.map((
+                                                        contact,
+                                                      ) {
+                                                        return Padding(
+                                                          padding:
+                                                              const EdgeInsets
+                                                                  .only(
+                                                            right: 6,
+                                                          ),
+                                                          child: InputChip(
+                                                            visualDensity:
+                                                                VisualDensity
+                                                                    .compact,
+                                                            materialTapTargetSize:
+                                                                MaterialTapTargetSize
+                                                                    .shrinkWrap,
+                                                            avatar: const Icon(
+                                                              Icons
+                                                                  .person_outline,
+                                                              size: 14,
+                                                              color:
+                                                                  Colors.white,
+                                                            ),
+                                                            backgroundColor: Colors
+                                                                .white
+                                                                .withValues(
+                                                              alpha: 0.12,
+                                                            ),
+                                                            labelStyle:
+                                                                const TextStyle(
+                                                              color:
+                                                                  Colors.white,
+                                                              fontSize: 11.5,
+                                                            ),
+                                                            deleteIconColor:
+                                                                Colors.white70,
+                                                            label: Text(
+                                                              '${contact.contactName} (${contact.formattedAccountNo})',
+                                                            ),
+                                                            onPressed: () =>
+                                                                _selectContact(
+                                                              contact,
+                                                            ),
+                                                            deleteButtonTooltipMessage:
+                                                                l10n.deleteContactTooltip,
+                                                            onDeleted: () => ref
+                                                                .read(
+                                                                  contactsProvider
+                                                                      .notifier,
+                                                                )
+                                                                .deleteContact(
+                                                                  contact.id,
+                                                                ),
+                                                          ),
+                                                        );
+                                                      }).toList(),
+                                                    ),
+                                                  );
+                                                },
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            InkWell(
+                                              onTap: _openAddContactDialog,
+                                              borderRadius:
+                                                  BorderRadius.circular(16),
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 10,
+                                                  vertical: 5,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.white
+                                                      .withValues(alpha: 0.12),
+                                                  borderRadius:
+                                                      BorderRadius.circular(16),
+                                                  border: Border.all(
+                                                    color: Colors.white
+                                                        .withValues(alpha: 0.2),
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    const Icon(
+                                                      Icons
+                                                          .person_add_alt_1_rounded,
+                                                      size: 13,
+                                                      color: Color(0xFF38BDF8),
+                                                    ),
+                                                    const SizedBox(width: 4),
+                                                    Text(
+                                                      l10n.addContactTitle,
+                                                      style: const TextStyle(
+                                                        color: Colors.white,
+                                                        fontSize: 11.5,
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+
+                                        // Quick-select user's other active accounts of same currency
+                                        Builder(
+                                          builder: (context) {
+                                            final ownOtherSameCurrency = accounts
+                                                .where(
+                                                  (a) =>
+                                                      a.id !=
+                                                          selectedAccount.id &&
+                                                      a.status ==
+                                                          AccountStatus
+                                                              .active &&
+                                                      a.currency ==
+                                                          selectedAccount
+                                                              .currency,
+                                                )
+                                                .toList();
+                                            if (ownOtherSameCurrency.isEmpty) {
+                                              return const SizedBox.shrink();
+                                            }
+                                            return Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 6,
+                                              ),
+                                              child: SingleChildScrollView(
+                                                scrollDirection:
+                                                    Axis.horizontal,
+                                                child: Row(
+                                                  children: ownOtherSameCurrency
+                                                      .map((acc) {
+                                                    final labelName = acc
+                                                                .nickname
+                                                                ?.isNotEmpty ==
+                                                            true
+                                                        ? acc.nickname!
+                                                        : acc
+                                                            .formattedAccountNo;
+                                                    return Padding(
+                                                      padding:
+                                                          const EdgeInsets.only(
+                                                        right: 6,
+                                                      ),
+                                                      child: ActionChip(
+                                                        visualDensity:
+                                                            VisualDensity
+                                                                .compact,
+                                                        materialTapTargetSize:
+                                                            MaterialTapTargetSize
+                                                                .shrinkWrap,
+                                                        backgroundColor: Colors
+                                                            .white
+                                                            .withValues(
+                                                          alpha: 0.08,
+                                                        ),
+                                                        labelStyle:
+                                                            const TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: 11.5,
+                                                        ),
+                                                        avatar: const Icon(
+                                                          Icons
+                                                              .account_balance_wallet_outlined,
+                                                          size: 14,
+                                                          color: Colors.white70,
+                                                        ),
+                                                        label: Text(
+                                                          '$labelName (${acc.formattedAccountNo})',
+                                                        ),
+                                                        onPressed: () {
+                                                          _accountController
+                                                                  .text =
+                                                              acc.accountNo;
+                                                          _performLookup(
+                                                            acc.accountNo,
+                                                          );
+                                                        },
+                                                      ),
+                                                    );
+                                                  }).toList(),
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                        ),
+
+                                        if (_lookupError != null ||
+                                            (_lookupResult != null &&
+                                                compatError != null)) ...[
+                                          const SizedBox(height: 8),
+                                          if (_lookupError != null)
+                                            _FeedbackCard(
+                                              icon: Icons.error_outline,
+                                              backgroundColor:
+                                                  colorScheme.errorContainer,
+                                              foregroundColor:
+                                                  colorScheme.onErrorContainer,
+                                              title: _lookupError!,
+                                            )
+                                          else if (_lookupResult != null &&
+                                              compatError != null)
+                                            _FeedbackCard(
+                                              icon: Icons.warning_amber_rounded,
+                                              backgroundColor:
+                                                  colorScheme.errorContainer,
+                                              foregroundColor:
+                                                  colorScheme.onErrorContainer,
+                                              title: compatError,
+                                              subtitle:
+                                                  '${_lookupResult!.ownerName} • ${_lookupResult!.formattedAccountNo}',
+                                            ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+
+                      // ─── BOTTOM PURE WHITE KEYPAD SHEET ───
+                      Expanded(
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(28),
+                            ),
+                          ),
+                          padding: EdgeInsets.fromLTRB(
+                            16,
+                            10,
+                            16,
+                            MediaQuery.paddingOf(context).bottom + 14,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Center(
+                                child: Container(
+                                  width: 36,
+                                  height: 4,
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFE5E7EB),
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                              ),
+                              // Clean Amount Pill Capsule
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF6F5F2),
+                                  borderRadius: BorderRadius.circular(24),
+                                  border: Border.all(
+                                    color: const Color(0xFFD1D5DB),
+                                    width: 1.0,
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const SizedBox(width: 28),
+                                    Expanded(
+                                      // TextFormField #1: Amount
+                                      child: TextFormField(
+                                        controller: _amountController,
+                                        onChanged: (_) => setState(() {}),
+                                        keyboardType: TextInputType.none,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          color: Color(0xFF111827),
+                                          fontSize: 23,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.allow(
+                                            RegExp(r'^\d*\.?\d{0,2}'),
+                                          ),
+                                        ],
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          hintText:
+                                              '0 ${selectedAccount.currency.symbol}',
+                                          hintStyle: const TextStyle(
+                                            color: Color(0xFF9CA3AF),
+                                            fontSize: 23,
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                          suffixText: _amountController
+                                                  .text.isEmpty
+                                              ? null
+                                              : ' ${selectedAccount.currency.symbol}',
+                                          suffixStyle: const TextStyle(
+                                            color: Color(0xFF111827),
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                          filled: false,
+                                          border: InputBorder.none,
+                                          enabledBorder: InputBorder.none,
+                                          focusedBorder: InputBorder.none,
+                                          errorBorder: InputBorder.none,
+                                          focusedErrorBorder: InputBorder.none,
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                            vertical: 8,
+                                          ),
+                                        ),
+                                        validator: (value) {
+                                          final raw = (value ?? '').trim();
+                                          if (raw.isEmpty) {
+                                            return l10n.validationInvalidAmount;
+                                          }
+                                          try {
+                                            final parsed = Money.parse(
+                                              raw,
+                                              selectedAccount.currency,
+                                            );
+                                            if (parsed.minorUnits <=
+                                                BigInt.zero) {
+                                              return l10n
+                                                  .validationInvalidAmount;
+                                            }
+                                            return null;
+                                          } on FormatException {
+                                            return l10n.validationInvalidAmount;
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFE5E7EB),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        selectedAccount.currency.code,
+                                        style: const TextStyle(
+                                          color: Color(0xFF374151),
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            const SizedBox(height: 8),
+
+                            // Compact single-row quick presets
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  if (selectedAccount.currency ==
+                                      CurrencyCode.usd) ...[
+                                    _buildQuickAmountChip('10', '\$10'),
+                                    const SizedBox(width: 6),
+                                    _buildQuickAmountChip('20', '\$20'),
+                                    const SizedBox(width: 6),
+                                    _buildQuickAmountChip('50', '\$50'),
+                                    const SizedBox(width: 6),
+                                    _buildQuickAmountChip('100', '\$100'),
+                                    const SizedBox(width: 6),
+                                  ] else ...[
+                                    _buildQuickAmountChip('20000', '20,000 ៛'),
+                                    const SizedBox(width: 6),
+                                    _buildQuickAmountChip('40000', '40,000 ៛'),
+                                    const SizedBox(width: 6),
+                                    _buildQuickAmountChip(
+                                      '100000',
+                                      '100,000 ៛',
+                                    ),
+                                    const SizedBox(width: 6),
+                                    _buildQuickAmountChip(
+                                      '200000',
+                                      '200,000 ៛',
+                                    ),
+                                    const SizedBox(width: 6),
+                                  ],
+                                  _buildQuickAmountChip(
+                                    selectedAccount.effectiveAvailableBalance
+                                        .toDecimalString(),
+                                    isKm ? 'ទាំងអស់' : 'All',
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+
+                            // TextFormField #2: Compact Optional Note Pill
+                            TextFormField(
+                              controller: _noteController,
+                              maxLength: 100,
+                              textCapitalization: TextCapitalization.sentences,
+                              style: const TextStyle(
+                                color: Color(0xFF111827),
+                                fontSize: 13.5,
+                              ),
+                              decoration: InputDecoration(
+                                labelText: l10n.noteLabel,
+                                hintText: l10n.noteHint,
+                                counterText: '',
+                                isDense: true,
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 9,
+                                ),
+                                labelStyle: const TextStyle(
+                                  color: Color(0xFF6B7280),
+                                  fontSize: 13,
+                                ),
+                                hintStyle: const TextStyle(
+                                  color: Color(0xFF9CA3AF),
+                                  fontSize: 13,
+                                ),
+                                filled: true,
+                                fillColor: const Color(0xFFF5F4F1),
+                                prefixIcon: const Icon(
+                                  Icons.notes_outlined,
+                                  color: Color(0xFF6B7280),
+                                  size: 18,
+                                ),
+                                enabledBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFFE5E7EB),
+                                  ),
+                                ),
+                                focusedBorder: OutlineInputBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                  borderSide: const BorderSide(
+                                    color: Color(0xFF1E1B2E),
+                                  ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+
+                            // Compact 4x3 Numeric Keypad
+                            SplitNumericKeypad(
+                              currency: selectedAccount.currency,
+                              onKeyPressed: (key) {
+                                applySplitKeypadInput(
+                                  controller: _amountController,
+                                  key: key,
+                                  currency: selectedAccount.currency,
+                                );
+                                setState(() {});
+                              },
+                            ),
+                            const Spacer(),
+                            const SizedBox(height: 12),
+
+                            // Deep Slate Stadium CTA pinned at bottom
+                            FilledButton(
+                              onPressed: canProceed
+                                  ? () => _onReviewPressed(selectedAccount)
+                                  : null,
+                              style: FilledButton.styleFrom(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 16),
+                                shape: const StadiumBorder(),
+                                backgroundColor: const Color(0xFF1E1B2E),
+                                foregroundColor: Colors.white,
+                                disabledBackgroundColor:
+                                    const Color(0xFFD6D3CD),
+                                disabledForegroundColor:
+                                    const Color(0xFF78716C),
+                              ),
+                              child: Text(
+                                l10n.reviewTransferButton,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                            ],
+                          ),
+                        ),
+                      ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
         ),
       ),
     );

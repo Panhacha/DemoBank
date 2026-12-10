@@ -1,4 +1,5 @@
 import 'package:demo_bank_app/core/router/app_router.dart';
+import 'package:demo_bank_app/core/widgets/apple_ui.dart';
 import 'package:demo_bank_app/features/dashboard/domain/bank_transaction.dart';
 import 'package:demo_bank_app/features/history/utils/receipt_pdf_generator.dart';
 import 'package:demo_bank_app/features/transfer/domain/transfer_receipt.dart';
@@ -103,105 +104,115 @@ class TransferReceiptScreen extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).languageCode;
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final isDark = theme.brightness == Brightness.dark;
     final formattedDate =
         DateFormat.yMMMd(locale).add_jm().format(receipt.createdAt.toLocal());
 
     return Scaffold(
+      backgroundColor: AppleColors.scaffoldBg(context),
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
         automaticallyImplyLeading: false,
-        title: Text(l10n.receiptTitle),
+        centerTitle: true,
+        title: Text(
+          l10n.receiptTitle,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+          ),
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const SizedBox(height: 8),
+              // Apple Wallet / Apple Pay confirmation medallion
               Center(
                 child: Container(
-                  width: 68,
-                  height: 68,
+                  width: 72,
+                  height: 72,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: isDark
-                        ? const Color(0xFF1E3A2F)
-                        : colorScheme.primaryContainer,
+                    color: AppleColors.green.withValues(alpha: 0.16),
                     border: Border.all(
-                      color: isDark
-                          ? const Color(0xFF34D399).withValues(alpha: 0.3)
-                          : Colors.transparent,
+                      color: AppleColors.green.withValues(alpha: 0.36),
+                      width: 1.2,
                     ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppleColors.green.withValues(alpha: 0.22),
+                        blurRadius: 24,
+                        spreadRadius: 2,
+                      ),
+                    ],
                   ),
-                  child: Icon(
+                  child: const Icon(
                     Icons.check_rounded,
                     size: 38,
-                    color: isDark
-                        ? const Color(0xFF34D399)
-                        : colorScheme.onPrimaryContainer,
+                    color: AppleColors.green,
                   ),
                 ),
               ),
               const SizedBox(height: 16),
               Text(
                 receipt.amount.format(locale: locale),
-                style: theme.textTheme.headlineMedium?.copyWith(
+                style: TextStyle(
+                  fontSize: 36,
                   fontWeight: FontWeight.w700,
-                  color: isDark ? Colors.white : colorScheme.onSurface,
+                  letterSpacing: -0.9,
+                  color: isDark ? Colors.white : Colors.black,
+                  fontFeatures: AppleColors.tabularNums,
                 ),
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 l10n.receiptSubtitle,
                 style: theme.textTheme.bodyMedium?.copyWith(
-                  color: isDark ? Colors.white60 : colorScheme.onSurfaceVariant,
+                  color: AppleColors.secondaryText(context),
                 ),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 24),
-              Container(
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF14171E) : colorScheme.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(
-                    color: isDark
-                        ? Colors.white.withValues(alpha: 0.08)
-                        : colorScheme.outlineVariant,
-                  ),
-                ),
-                padding: const EdgeInsets.all(18),
+
+              // Apple Grouped Inset Details Card with crisp hairlines
+              AppleGroupedCard(
+                blur: isDark,
+                borderRadius: 20,
                 child: Column(
                   children: [
                     _ReceiptRow(
                       label: l10n.receiptRecipientLabel,
                       value: receipt.recipientName,
+                      emphasizeValue: true,
                     ),
-                    const SizedBox(height: 12),
+                    const AppleHairlineDivider(indent: 18, endIndent: 18),
                     _ReceiptRow(
                       label: l10n.receiptToAccountLabel,
                       value: receipt.formattedToAccountNo,
                     ),
-                    const SizedBox(height: 12),
+                    const AppleHairlineDivider(indent: 18, endIndent: 18),
                     _ReceiptRow(
                       label: l10n.receiptFromAccountLabel,
                       value: receipt.formattedFromAccountNo,
                     ),
-                    const SizedBox(height: 12),
+                    const AppleHairlineDivider(indent: 18, endIndent: 18),
                     _ReceiptRow(
                       label: l10n.receiptDateLabel,
                       value: formattedDate,
                     ),
-                    const SizedBox(height: 12),
+                    const AppleHairlineDivider(indent: 18, endIndent: 18),
                     _ReceiptRow(
                       label: l10n.receiptReferenceLabel,
                       value: receipt.transactionId,
                       canCopy: true,
                     ),
                     if (receipt.note != null && receipt.note!.isNotEmpty) ...[
-                      const SizedBox(height: 12),
+                      const AppleHairlineDivider(indent: 18, endIndent: 18),
                       _ReceiptRow(
                         label: l10n.receiptNoteLabel,
                         value: receipt.note!,
@@ -210,43 +221,55 @@ class TransferReceiptScreen extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 20),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                alignment: WrapAlignment.center,
-                children: [
-                  OutlinedButton.icon(
-                    onPressed: () => _copySummary(context, l10n, locale),
-                    icon: Icon(Icons.copy_outlined, size: 18, color: isDark ? Colors.white : null),
-                    label: Text(l10n.copyReceiptButton),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => _shareReceipt(l10n, locale),
-                    icon: Icon(Icons.share_outlined, size: 18, color: isDark ? Colors.white : null),
-                    label: Text(l10n.shareReceiptButton),
-                  ),
-                  OutlinedButton.icon(
-                    onPressed: () => _downloadOrPrintPdf(context, l10n, locale),
-                    icon: Icon(Icons.picture_as_pdf_outlined, size: 18, color: isDark ? Colors.white : null),
-                    label: Text(l10n.downloadPdfReceipt),
-                  ),
-                ],
+              const SizedBox(height: 18),
+
+              // Apple Grouped Action Sheet Card (Copy / Share / Save PDF)
+              AppleGroupedCard(
+                blur: isDark,
+                borderRadius: 18,
+                child: Column(
+                  children: [
+                    _ReceiptActionTile(
+                      icon: Icons.copy_rounded,
+                      badgeColor: AppleColors.blue,
+                      label: l10n.copyReceiptButton,
+                      onTap: () => _copySummary(context, l10n, locale),
+                    ),
+                    const AppleHairlineDivider(indent: 58),
+                    _ReceiptActionTile(
+                      icon: Icons.ios_share_rounded,
+                      badgeColor: AppleColors.green,
+                      label: l10n.shareReceiptButton,
+                      onTap: () => _shareReceipt(l10n, locale),
+                    ),
+                    const AppleHairlineDivider(indent: 58),
+                    _ReceiptActionTile(
+                      icon: Icons.picture_as_pdf_rounded,
+                      badgeColor: AppleColors.orange,
+                      label: l10n.downloadPdfReceipt,
+                      onTap: () => _downloadOrPrintPdf(context, l10n, locale),
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: 24),
+
+              // High-contrast Apple Pill Done CTA
               FilledButton(
                 onPressed: () => context.go(AppRoutes.home),
                 style: FilledButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  backgroundColor: isDark ? Colors.white : null,
-                  foregroundColor: isDark ? Colors.black : null,
+                  minimumSize: const Size.fromHeight(54),
+                  shape: const StadiumBorder(),
+                  backgroundColor: isDark ? Colors.white : Colors.black,
+                  foregroundColor: isDark ? Colors.black : Colors.white,
                 ),
                 child: Text(
                   l10n.doneButton,
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.2,
+                  ),
                 ),
               ),
             ],
@@ -262,71 +285,129 @@ class _ReceiptRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.canCopy = false,
+    this.emphasizeValue = false,
   });
 
   final String label;
   final String value;
   final bool canCopy;
+  final bool emphasizeValue;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          flex: 2,
-          child: Text(
-            label,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: isDark ? Colors.white60 : theme.colorScheme.onSurfaceVariant,
-              fontSize: 12.5,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 2,
+            child: Text(
+              label,
+              style: TextStyle(
+                color: AppleColors.secondaryText(context),
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          flex: 3,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Flexible(
-                child: Text(
-                  value,
-                  textAlign: TextAlign.end,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    color: isDark ? Colors.white : theme.colorScheme.onSurface,
-                    fontSize: 12.5,
+          const SizedBox(width: 12),
+          Expanded(
+            flex: 3,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Flexible(
+                  child: Text(
+                    value,
+                    textAlign: TextAlign.end,
+                    style: TextStyle(
+                      fontWeight: emphasizeValue ? FontWeight.w700 : FontWeight.w600,
+                      color: isDark ? Colors.white : Colors.black,
+                      fontSize: 13.5,
+                      fontFeatures: AppleColors.tabularNums,
+                    ),
                   ),
                 ),
-              ),
-              if (canCopy) ...[
-                const SizedBox(width: 6),
-                InkWell(
-                  onTap: () {
-                    Clipboard.setData(ClipboardData(text: value));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text('Copied'),
-                        duration: Duration(seconds: 1),
+                if (canCopy) ...[
+                  const SizedBox(width: 8),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: value));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Copied'),
+                          duration: Duration(seconds: 1),
+                        ),
+                      );
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.all(2),
+                      child: Icon(
+                        Icons.copy_rounded,
+                        size: 15,
+                        color: AppleColors.blue.withValues(alpha: 0.9),
                       ),
-                    );
-                  },
-                  child: Icon(
-                    Icons.copy_rounded,
-                    size: 14,
-                    color: isDark ? Colors.white70 : Colors.black54,
+                    ),
                   ),
-                ),
+                ],
               ],
-            ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
 
+class _ReceiptActionTile extends StatelessWidget {
+  const _ReceiptActionTile({
+    required this.icon,
+    required this.badgeColor,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final Color badgeColor;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+        child: Row(
+          children: [
+            AppleIconBadge(icon: icon, color: badgeColor, size: 30),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w500,
+                  color: isDark ? Colors.white : Colors.black,
+                ),
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.35)
+                  : Colors.black.withValues(alpha: 0.30),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -239,7 +239,7 @@ void main() {
     );
 
     testWidgets(
-      'recognizes demobank://qr-login payload via Paste dialog',
+      'omits Paste KHQR controls on clean scanner view',
       (tester) async {
         final fakeRepo = _FakeQrLoginRepository();
 
@@ -247,19 +247,21 @@ void main() {
           _buildRouterTestApp(
             qrRepo: fakeRepo,
             initialLocation: AppRoutes.scanQr,
-            scannerBuilder: (_, _) => const SizedBox.shrink(),
+            scannerBuilder: (_, onRawPayload) => Center(
+              child: ElevatedButton(
+                onPressed: () =>
+                    onRawPayload('demobank://qr-login?token=tok123'),
+                child: const Text('Scan Login QR'),
+              ),
+            ),
           ),
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byTooltip(l10n.pasteQrButton));
-        await tester.pumpAndSettle();
+        expect(find.byTooltip(l10n.pasteQrButton), findsNothing);
+        expect(find.text(l10n.pasteQrButton), findsNothing);
 
-        await tester.enterText(
-          find.byType(TextField),
-          'demobank://qr-login?token=tok123',
-        );
-        await tester.tap(find.text(l10n.lookupRecipientButton));
+        await tester.tap(find.text('Scan Login QR'));
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.qrLoginApproveTitle), findsOneWidget);

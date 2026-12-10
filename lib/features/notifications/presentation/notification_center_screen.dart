@@ -1,4 +1,5 @@
 import 'package:demo_bank_app/core/router/app_router.dart';
+import 'package:demo_bank_app/core/widgets/apple_ui.dart';
 import 'package:demo_bank_app/features/notifications/domain/notification_deep_link.dart';
 import 'package:demo_bank_app/features/notifications/domain/notification_failure.dart';
 import 'package:demo_bank_app/features/notifications/domain/notification_item.dart';
@@ -93,13 +94,13 @@ class _NotificationCenterScreenState
   Color _categoryColor(NotificationCategory category, NotificationPriority priority) {
     if (priority == NotificationPriority.critical ||
         category == NotificationCategory.security) {
-      return const Color(0xFFEF4444);
+      return AppleColors.red;
     }
     return switch (category) {
-      NotificationCategory.transaction => const Color(0xFF10B981),
-      NotificationCategory.security => const Color(0xFFEF4444),
-      NotificationCategory.reminder => const Color(0xFF38BDF8),
-      NotificationCategory.promotion => const Color(0xFF60A5FA),
+      NotificationCategory.transaction => AppleColors.green,
+      NotificationCategory.security => AppleColors.red,
+      NotificationCategory.reminder => AppleColors.orange,
+      NotificationCategory.promotion => AppleColors.blue,
     };
   }
 
@@ -151,20 +152,25 @@ class _NotificationCenterScreenState
     final pushPerm = ref.watch(pushPermissionStateProvider).asData?.value;
 
     return Scaffold(
-      backgroundColor: isDark ? const Color(0xFF070B14) : null,
+      backgroundColor: AppleColors.scaffoldBg(context),
       appBar: AppBar(
-        backgroundColor: isDark ? const Color(0xFF070B14) : null,
+        backgroundColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
         titleSpacing: 4,
         title: Row(
           children: [
             Flexible(
-              child: Text(
-                isKm ? 'ការជូនដំណឹង' : 'Notifications',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleLarge?.copyWith(
-                  fontWeight: FontWeight.w700,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  isKm ? 'ការជូនដំណឹង' : 'Notifications',
+                  maxLines: 1,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.3,
+                  ),
                 ),
               ),
             ),
@@ -173,10 +179,10 @@ class _NotificationCenterScreenState
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.2),
+                  color: AppleColors.blue.withValues(alpha: 0.20),
                   borderRadius: BorderRadius.circular(999),
                   border: Border.all(
-                    color: const Color(0xFF38BDF8).withValues(alpha: 0.45),
+                    color: AppleColors.blue.withValues(alpha: 0.45),
                   ),
                 ),
                 child: Text(
@@ -184,7 +190,8 @@ class _NotificationCenterScreenState
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF38BDF8),
+                    color: AppleColors.blue,
+                    fontFeatures: AppleColors.tabularNums,
                   ),
                 ),
               ),
@@ -194,33 +201,37 @@ class _NotificationCenterScreenState
         actions: [
           IconButton(
             tooltip: isKm ? 'ការជូនដំណឹងសមតុល្យ' : 'Balance alerts',
+            visualDensity: VisualDensity.compact,
             onPressed: () => context.push(AppRoutes.alertRules),
             icon: Icon(
               Icons.account_balance_wallet_outlined,
-              color: isDark ? const Color(0xFF94A3B8) : null,
+              size: 21,
+              color: AppleColors.secondaryText(context),
             ),
           ),
           IconButton(
             tooltip: isKm ? 'ការជូនដំណឹង Push' : 'Push notifications',
+            visualDensity: VisualDensity.compact,
             onPressed: () => context.push(AppRoutes.pushPermission),
             icon: Icon(
               pushPerm?.isDenied == true
                   ? Icons.notifications_off_outlined
                   : Icons.tune_rounded,
+              size: 21,
               color: pushPerm?.isDenied == true
-                  ? const Color(0xFFEF4444)
-                  : (isDark ? const Color(0xFF94A3B8) : null),
+                  ? AppleColors.red
+                  : AppleColors.secondaryText(context),
             ),
           ),
           if (unreadCount > 0)
             Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.only(right: 6),
               child: IconButton(
                 tooltip: isKm ? 'អានទាំងអស់' : 'Mark all read',
+                visualDensity: VisualDensity.compact,
                 style: IconButton.styleFrom(
-                  backgroundColor:
-                      const Color(0xFF0EA5E9).withValues(alpha: 0.16),
-                  foregroundColor: const Color(0xFF38BDF8),
+                  backgroundColor: AppleColors.blue.withValues(alpha: 0.16),
+                  foregroundColor: AppleColors.blue,
                 ),
                 onPressed: () async {
                   await ref
@@ -232,7 +243,7 @@ class _NotificationCenterScreenState
                         : 'Marked all notifications as read',
                   );
                 },
-                icon: const Icon(Icons.check_rounded, size: 20),
+                icon: const Icon(Icons.check_rounded, size: 19),
               ),
             ),
         ],
@@ -243,26 +254,23 @@ class _NotificationCenterScreenState
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
               child: InkWell(
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
                 onTap: () => context.push(AppRoutes.pushPermission),
-                child: Container(
+                child: AppleGroupedCard(
+                  blur: isDark,
+                  borderRadius: 16,
+                  color: AppleColors.red.withValues(alpha: 0.14),
+                  borderColor: AppleColors.red.withValues(alpha: 0.34),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
+                    horizontal: 14,
                     vertical: 10,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFEF4444).withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: const Color(0xFFEF4444).withValues(alpha: 0.35),
-                    ),
                   ),
                   child: Row(
                     children: [
                       const Icon(
                         Icons.notifications_off_rounded,
                         size: 18,
-                        color: Color(0xFFEF4444),
+                        color: AppleColors.red,
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -284,18 +292,12 @@ class _NotificationCenterScreenState
           if (unreadCount > 0)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 6, 16, 2),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                decoration: BoxDecoration(
-                  color: isDark
-                      ? const Color(0xFF0E1628)
-                      : colorScheme.primaryContainer.withValues(alpha: 0.35),
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isDark
-                        ? const Color(0xFF38BDF8).withValues(alpha: 0.25)
-                        : colorScheme.primary.withValues(alpha: 0.2),
-                  ),
+              child: AppleGroupedCard(
+                blur: isDark,
+                borderRadius: 16,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 9,
                 ),
                 child: Row(
                   children: [
@@ -303,7 +305,7 @@ class _NotificationCenterScreenState
                       width: 8,
                       height: 8,
                       decoration: const BoxDecoration(
-                        color: Color(0xFF38BDF8),
+                        color: AppleColors.blue,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -340,12 +342,10 @@ class _NotificationCenterScreenState
                       },
                       child: Text(
                         isKm ? 'អានទាំងអស់' : 'Mark all read',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: isDark
-                              ? const Color(0xFF38BDF8)
-                              : colorScheme.primary,
-                          fontWeight: FontWeight.w700,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppleColors.blue,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
@@ -426,7 +426,7 @@ class _NotificationCenterScreenState
                   child: ListView.builder(
                     controller: _scrollController,
                     physics: const AlwaysScrollableScrollPhysics(),
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
                     itemCount: entries.length + (showFooter ? 1 : 0),
                     itemBuilder: (context, index) {
                       if (index >= entries.length) {
@@ -544,11 +544,11 @@ class _FilterChipBar extends StatelessWidget {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+      padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
       child: Row(
         children: [
           for (var i = 0; i < options.length; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
+            if (i > 0) const SizedBox(width: 6),
             ChoiceChip(
               label: Text(options[i].$2),
               selected: activeFilter == options[i].$1,
@@ -556,25 +556,25 @@ class _FilterChipBar extends StatelessWidget {
               showCheckmark: false,
               visualDensity: VisualDensity.compact,
               materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              labelPadding: const EdgeInsets.symmetric(horizontal: 10),
-              backgroundColor: isDark ? const Color(0xFF0E1628) : null,
-              selectedColor: isDark ? const Color(0xFF0EA5E9) : null,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              labelPadding: const EdgeInsets.symmetric(horizontal: 6),
+              backgroundColor: AppleColors.cardSurface(context),
+              selectedColor: AppleColors.blue,
               side: BorderSide(
                 color: activeFilter == options[i].$1
-                    ? const Color(0xFF38BDF8)
-                    : (isDark
-                        ? Colors.white.withValues(alpha: 0.1)
-                        : Colors.black12),
+                    ? AppleColors.blue
+                    : AppleColors.hairline(context),
+                width: 0.7,
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(999),
               ),
               labelStyle: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
                 color: activeFilter == options[i].$1
                     ? Colors.white
-                    : (isDark ? const Color(0xFF94A3B8) : null),
+                    : AppleColors.secondaryText(context),
               ),
             ),
           ],
@@ -686,33 +686,17 @@ class _NotificationSwipeTile extends StatelessWidget {
           ],
         ),
       ),
-      child: Container(
-        decoration: BoxDecoration(
-          color: isDark
-              ? (item.isRead
-                  ? const Color(0xFF0B1220)
-                  : const Color(0xFF0E1628))
-              : Theme.of(context).cardColor,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: item.isRead
-                ? (isDark
-                    ? Colors.white.withValues(alpha: 0.08)
-                    : Colors.black.withValues(alpha: 0.08))
-                : (isDark
-                    ? const Color(0xFF38BDF8).withValues(alpha: 0.42)
-                    : Theme.of(context).colorScheme.primary.withValues(alpha: 0.35)),
-            width: item.isRead ? 1 : 1.3,
-          ),
-          boxShadow: [
-            if (isDark && !item.isRead)
-              BoxShadow(
-                color: const Color(0xFF0EA5E9).withValues(alpha: 0.10),
-                blurRadius: 16,
-                offset: const Offset(0, 6),
-              ),
-          ],
-        ),
+      child: AppleGroupedCard(
+        blur: isDark,
+        borderRadius: 18,
+        color: isDark
+            ? (item.isRead
+                ? AppleColors.groupedSurfaceDark.withValues(alpha: 0.78)
+                : const Color(0xFF1F2330).withValues(alpha: 0.88))
+            : Colors.white,
+        borderColor: item.isRead
+            ? AppleColors.hairline(context)
+            : AppleColors.blue.withValues(alpha: 0.42),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: onTap,
@@ -724,40 +708,26 @@ class _NotificationSwipeTile extends StatelessWidget {
                 Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            accentColor.withValues(alpha: 0.24),
-                            accentColor.withValues(alpha: 0.10),
-                          ],
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: accentColor.withValues(alpha: 0.38),
-                        ),
-                      ),
-                      child: Icon(icon, size: 21, color: accentColor),
+                    AppleIconBadge(
+                      icon: icon,
+                      color: accentColor,
+                      size: 40,
                     ),
                     if (!item.isRead)
                       Positioned(
                         top: -2,
                         right: -2,
                         child: Container(
-                          width: 11,
-                          height: 11,
+                          width: 10,
+                          height: 10,
                           decoration: BoxDecoration(
-                            color: const Color(0xFF38BDF8),
+                            color: AppleColors.blue,
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: isDark
-                                  ? const Color(0xFF0E1628)
+                                  ? AppleColors.groupedSurfaceDark
                                   : Colors.white,
-                              width: 1.8,
+                              width: 1.6,
                             ),
                           ),
                         ),
@@ -899,47 +869,21 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 28),
-      child: Column(
-        children: [
-          Icon(
-            Icons.notifications_none_rounded,
-            size: 56,
-            color: isDark ? Colors.white30 : Colors.black26,
-          ),
-          const SizedBox(height: 14),
-          Text(
-            hasFilter
-                ? (isKm
-                    ? 'មិនមានការជូនដំណឹងក្នុងប្រភេទនេះទេ'
-                    : 'No notifications in this category')
-                : (isKm ? 'មិនទាន់មានការជូនដំណឹងទេ' : 'No notifications yet'),
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            isKm
-                ? 'រាល់ការជូនដំណឹងអំពីប្រតិបត្តិការ សុវត្ថិភាព និងការរំលឹកនឹងបង្ហាញនៅទីនេះ។'
-                : 'Transaction, security, and reminder alerts will appear here automatically.',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: isDark ? Colors.white54 : Colors.black54,
-            ),
-          ),
-          if (onClearFilter != null) ...[
-            const SizedBox(height: 16),
-            OutlinedButton(
-              onPressed: onClearFilter,
-              child: Text(isKm ? 'បង្ហាញទាំងអស់' : 'Show all'),
-            ),
-          ],
-        ],
-      ),
+    return AppleContentUnavailableCard(
+      icon: Icons.notifications_none_rounded,
+      accentColor: AppleColors.blue,
+      title: hasFilter
+          ? (isKm
+              ? 'មិនមានការជូនដំណឹងក្នុងប្រភេទនេះទេ'
+              : 'No notifications in this category')
+          : (isKm ? 'មិនទាន់មានការជូនដំណឹងទេ' : 'No notifications yet'),
+      message: isKm
+          ? 'រាល់ការជូនដំណឹងអំពីប្រតិបត្តិការ សុវត្ថិភាព និងការរំលឹកនឹងបង្ហាញនៅទីនេះ។'
+          : 'Transaction, security, and reminder alerts will appear here automatically.',
+      actionLabel:
+          onClearFilter != null ? (isKm ? 'បង្ហាញទាំងអស់' : 'Show all') : null,
+      actionIcon: onClearFilter != null ? Icons.clear_all_rounded : null,
+      onAction: onClearFilter,
     );
   }
 }
@@ -961,48 +905,16 @@ class _ErrorOrOfflineState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              isOffline
-                  ? Icons.wifi_off_rounded
-                  : Icons.error_outline_rounded,
-              size: 54,
-              color: isOffline
-                  ? const Color(0xFFF59E0B)
-                  : const Color(0xFFEF4444),
-            ),
-            const SizedBox(height: 14),
-            Text(
-              isOffline
-                  ? (isKm ? 'គ្មានការភ្ជាប់អ៊ីនធឺណិត' : 'You are offline')
-                  : (isKm ? 'មានបញ្ហាក្នុងការផ្ទុក' : 'Something went wrong'),
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              message,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: isDark ? Colors.white60 : Colors.black54,
-              ),
-            ),
-            const SizedBox(height: 18),
-            FilledButton.icon(
-              onPressed: onRetry,
-              icon: const Icon(Icons.refresh_rounded, size: 18),
-              label: Text(isKm ? 'ព្យាយាមម្តងទៀត' : 'Try again'),
-            ),
-          ],
-        ),
-      ),
+    return AppleContentUnavailableCard(
+      icon: isOffline ? Icons.wifi_off_rounded : Icons.error_outline_rounded,
+      accentColor: isOffline ? AppleColors.orange : AppleColors.red,
+      title: isOffline
+          ? (isKm ? 'គ្មានការភ្ជាប់អ៊ីនធឺណិត' : 'You are offline')
+          : (isKm ? 'មានបញ្ហាក្នុងការផ្ទុក' : 'Something went wrong'),
+      message: message,
+      actionLabel: isKm ? 'ព្យាយាមម្តងទៀត' : 'Try again',
+      actionIcon: Icons.refresh_rounded,
+      onAction: onRetry,
     );
   }
 }

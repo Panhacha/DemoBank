@@ -1,4 +1,5 @@
 import 'package:demo_bank_app/core/utils/money.dart';
+import 'package:demo_bank_app/core/widgets/persistent_bottom_nav_shell.dart';
 import 'package:demo_bank_app/features/accounts/presentation/account_detail_screen.dart';
 import 'package:demo_bank_app/features/accounts/presentation/accounts_screen.dart';
 import 'package:demo_bank_app/features/accounts/presentation/open_account_screen.dart';
@@ -77,6 +78,8 @@ import 'package:go_router/go_router.dart';
 
 /// Global navigator key for presenting modals, overlays, and top alerts.
 final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'rootNavigator');
+/// Shell navigator key hosting all authenticated screens above the persistent bottom bar.
+final shellNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'shellNavigator');
 
 /// Named route paths used across the Demo Bank app.
 abstract final class AppRoutes {
@@ -218,11 +221,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         name: 'lock',
         builder: (context, state) => const LockScreen(),
       ),
-      GoRoute(
-        path: AppRoutes.home,
-        name: 'home',
-        builder: (context, state) => const DashboardScreen(),
-      ),
+      ShellRoute(
+        navigatorKey: shellNavigatorKey,
+        builder: (context, state, child) => PersistentBottomNavShell(
+          location: state.uri.path.isEmpty ? AppRoutes.home : state.uri.path,
+          child: child,
+        ),
+        routes: [
+          GoRoute(
+            path: AppRoutes.home,
+            name: 'home',
+            builder: (context, state) => const DashboardScreen(),
+          ),
       GoRoute(
         path: AppRoutes.profile,
         name: 'profile',
@@ -591,6 +601,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           final extra = state.extra as InternationalTransfer?;
           return InternationalTransferDetailScreen(transferId: id, initialTransfer: extra);
         },
+      ),
+        ],
       ),
     ],
   );

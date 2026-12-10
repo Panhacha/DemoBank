@@ -1,8 +1,4 @@
-import 'dart:io';
-
 import 'package:demo_bank_app/core/router/app_router.dart';
-import 'package:demo_bank_app/core/utils/money.dart';
-import 'package:demo_bank_app/features/auth/presentation/auth_providers.dart';
 import 'package:demo_bank_app/features/banking_suite/domain/banking_features_suite.dart';
 import 'package:demo_bank_app/features/banking_suite/domain/mono_red_tokens.dart';
 import 'package:demo_bank_app/features/dashboard/domain/bank_account.dart';
@@ -15,15 +11,11 @@ import 'package:demo_bank_app/features/transfer/domain/transfer_failure.dart';
 import 'package:demo_bank_app/features/transfer/presentation/transfer_providers.dart';
 import 'package:demo_bank_app/l10n/app_localizations.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:qr_flutter/qr_flutter.dart';
-import 'package:share_plus/share_plus.dart';
 
 class ScanQrScreen extends ConsumerStatefulWidget {
   const ScanQrScreen({
@@ -45,11 +37,9 @@ class ScanQrScreen extends ConsumerStatefulWidget {
 class _ScanQrScreenState extends ConsumerState<ScanQrScreen>
     with WidgetsBindingObserver {
   MobileScannerController? _scannerController;
-  final TextEditingController _myQrAmountController = TextEditingController();
   bool _isProcessing = false;
   String? _errorMessage;
   bool _isCameraReady = false;
-  String? _myQrAccountId;
 
   @override
   void initState() {
@@ -74,7 +64,6 @@ class _ScanQrScreenState extends ConsumerState<ScanQrScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _scannerController?.dispose();
-    _myQrAmountController.dispose();
     super.dispose();
   }
 
@@ -104,9 +93,7 @@ class _ScanQrScreenState extends ConsumerState<ScanQrScreen>
     if (status.isGranted) {
       setState(() => _isCameraReady = true);
       try {
-        if (ref.read(khqrScannerStateProvider).mode == KhqrMode.scanQr) {
-          await _scannerController?.start();
-        }
+        await _scannerController?.start();
       } catch (_) {}
     }
   }
@@ -142,18 +129,6 @@ class _ScanQrScreenState extends ConsumerState<ScanQrScreen>
     ref
         .read(khqrScannerStateProvider.notifier)
         .updateCamera(torchEnabled: !curTorch);
-  }
-
-  Future<void> _switchMode(KhqrMode mode) async {
-    ref.read(khqrScannerStateProvider.notifier).setMode(mode);
-    if (widget.scannerBuilder != null) return;
-    try {
-      if (mode == KhqrMode.myQr) {
-        await _scannerController?.stop();
-      } else if (_isCameraReady) {
-        await _scannerController?.start();
-      }
-    } catch (_) {}
   }
 
   Future<void> _handleRawPayload(
@@ -324,19 +299,6 @@ class _ScanQrScreenState extends ConsumerState<ScanQrScreen>
     }
   }
 
-  Future<void> _openPasteDialog() async {
-    final pasted = await showDialog<String>(
-      context: context,
-      builder: (_) => const _PasteKhqrDialog(),
-    );
-    if (pasted != null && pasted.trim().isNotEmpty && mounted) {
-      await _handleRawPayload(
-        pasted,
-        sourceType: KhqrSourceType.pastedText,
-      );
-    }
-  }
-
   Future<void> _pickFromGallery() async {
     if (_isProcessing) return;
     try {
@@ -365,313 +327,13 @@ class _ScanQrScreenState extends ConsumerState<ScanQrScreen>
                 messageKh: msg,
                 messageEn: msg,
               );
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(msg)),
-          );
+          setState(() => _errorMessage = msg);
         }
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
-      );
+      setState(() => _errorMessage = e.toString());
     }
-  }
-
-  Future<void> _saveQrImage(
-    BuildContext context,
-    String qrPayload,
-    String accountNo,
-    bool isKm,
-  ) async {
-    try {
-      final painter = QrPainter(
-        data: qrPayload,
-        version: QrVersions.auto,
-        gapless: true,
-        color: Colors.black,
-        emptyColor: Colors.white,
-      );
-      final data = await painter.toImageData(600);
-      if (data == null) return;
-      final dir = await getTemporaryDirectory();
-      final file = File('${dir.path}/khqr_$accountNo.png');
-      await file.writeAsBytes(data.buffer.asUint8List());
-      await SharePlus.instance.share(
-        ShareParams(
-          files: [XFile(file.path)],
-          text: 'KHQR $accountNo',
-        ),
-      );
-    } catch (_) {
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            isKm ? 'មិនអាចរក្សាទុករូបភាព QR បានទេ' : 'Could not save QR image',
-          ),
-        ),
-      );
-    }
-  }
-
-  BankAccount? _resolveMyQrAccount(List<BankAccount> accounts) {
-    if (accounts.isEmpty) return null;
-    if (_myQrAccountId != null) {
-      for (final a in accounts) {
-        if (a.id == _myQrAccountId) return a;
-      }
-    }
-    final active = ref.read(selectedAccountProvider);
-    if (active != null) return active;
-    return accounts.first;
-  }
-
-  Widget _buildMyKhqrView(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final isKm = Localizations.localeOf(context).languageCode == 'km';
-    final accounts = ref.watch(accountsProvider).asData?.value ?? const [];
-    final profile = ref.watch(authControllerProvider).asData?.value.profile;
-    final holderName = profile?.fullName ?? 'Demo Bank User';
-    final account = _resolveMyQrAccount(accounts);
-
-    if (account == null) {
-      return const Center(
-        child: CircularProgressIndicator(color: MonoRedTokens.accentRed),
-      );
-    }
-
-    Money? optionalAmount;
-    final rawAmt = _myQrAmountController.text.trim();
-    if (rawAmt.isNotEmpty) {
-      try {
-        final p = Money.parse(rawAmt, account.currency);
-        if (p.minorUnits > BigInt.zero) optionalAmount = p;
-      } catch (_) {}
-    }
-
-    final qrPayload = KhqrCodec.encode(
-      accountNo: account.accountNo,
-      currency: account.currency,
-      merchantName: holderName,
-      amount: optionalAmount,
-    );
-
-    return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
-      child: Column(
-        children: [
-          if (accounts.length > 1) ...[
-            Wrap(
-              spacing: 8,
-              children: [
-                for (final acc in accounts)
-                  ChoiceChip(
-                    label: Text(
-                      '${acc.currency.code} (${acc.formattedAccountNo})',
-                      style: TextStyle(
-                        color: acc.id == account.id
-                            ? MonoRedTokens.onAccentWhite
-                            : MonoRedTokens.textSecondary,
-                        fontWeight: FontWeight.w700,
-                        fontSize: MonoRedTokens.captionSize,
-                      ),
-                    ),
-                    selected: acc.id == account.id,
-                    selectedColor: MonoRedTokens.accentWhite,
-                    backgroundColor: MonoRedTokens.surface,
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(MonoRedTokens.pillRadius),
-                    ),
-                    side: BorderSide(
-                      color: acc.id == account.id
-                          ? MonoRedTokens.accentWhite
-                          : MonoRedTokens.border,
-                    ),
-                    onSelected: (_) {
-                      setState(() => _myQrAccountId = acc.id);
-                      ref.read(khqrScannerStateProvider.notifier).updateMyKhqr(
-                            account: acc,
-                            holderName: holderName,
-                            amount: optionalAmount,
-                          );
-                    },
-                  ),
-              ],
-            ),
-            const SizedBox(height: 14),
-          ],
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: MonoRedTokens.border),
-            ),
-            child: Column(
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(vertical: 12),
-                  decoration: BoxDecoration(
-                    color: MonoRedTokens.accentRed,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Column(
-                    children: [
-                      const Text(
-                        'KHQR',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 1.5,
-                          fontSize: 16,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        holderName,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 14,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 18),
-                QrImageView(
-                  data: qrPayload,
-                  size: 210,
-                  backgroundColor: Colors.white,
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  '${account.formattedAccountNo} • ${account.currency.code}',
-                  style: const TextStyle(
-                    color: MonoRedTokens.onAccentWhite,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
-                    fontFeatures: MonoRedTokens.tabularNums,
-                  ),
-                ),
-                if (optionalAmount != null) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    optionalAmount.format(locale: isKm ? 'km' : 'en'),
-                    style: const TextStyle(
-                      color: MonoRedTokens.accentRed,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 18,
-                      fontFeatures: MonoRedTokens.tabularNums,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: _myQrAmountController,
-            onChanged: (_) => setState(() {}),
-            style: const TextStyle(
-              color: MonoRedTokens.textPrimary,
-              fontFeatures: MonoRedTokens.tabularNums,
-            ),
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(
-              labelText: isKm
-                  ? 'កំណត់ចំនួនទឹកប្រាក់ទទួល (${account.currency.code} - ស្រេចចិត្ត)'
-                  : 'Request Amount (${account.currency.code} - Optional)',
-              labelStyle: const TextStyle(color: MonoRedTokens.textSecondary),
-              prefixText: '${account.currency.symbol} ',
-              prefixStyle: const TextStyle(color: MonoRedTokens.accentRed),
-              filled: true,
-              fillColor: MonoRedTokens.surface,
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(MonoRedTokens.inputRadius),
-                borderSide: const BorderSide(color: MonoRedTokens.border),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(MonoRedTokens.inputRadius),
-                borderSide: const BorderSide(color: MonoRedTokens.accentRed),
-              ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: MonoRedTokens.textPrimary,
-                    side: const BorderSide(color: MonoRedTokens.border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(MonoRedTokens.buttonRadius),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                  ),
-                  onPressed: () => _saveQrImage(
-                    context,
-                    qrPayload,
-                    account.accountNo,
-                    isKm,
-                  ),
-                  icon: const Icon(Icons.download_rounded, size: 18),
-                  label: Text(isKm ? 'រក្សាទុករូប' : 'Save Image'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: MonoRedTokens.textPrimary,
-                    side: const BorderSide(color: MonoRedTokens.border),
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(MonoRedTokens.buttonRadius),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                  ),
-                  onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: qrPayload));
-                    if (!context.mounted) return;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(l10n.payloadCopiedNotice)),
-                    );
-                  },
-                  icon: const Icon(Icons.copy_rounded, size: 18),
-                  label: Text(isKm ? 'ចម្លង' : 'Copy'),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: MonoRedTokens.accentRed,
-                    foregroundColor: MonoRedTokens.onAccentRed,
-                    shape: RoundedRectangleBorder(
-                      borderRadius:
-                          BorderRadius.circular(MonoRedTokens.buttonRadius),
-                    ),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
-                  ),
-                  onPressed: () async {
-                    await SharePlus.instance.share(ShareParams(text: qrPayload));
-                  },
-                  icon: const Icon(Icons.share_rounded, size: 18),
-                  label: Text(isKm ? 'ចែករំលែក' : 'Share'),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
   }
 
   @override
@@ -679,367 +341,402 @@ class _ScanQrScreenState extends ConsumerState<ScanQrScreen>
     final l10n = AppLocalizations.of(context);
     final isKm = Localizations.localeOf(context).languageCode == 'km';
     final suiteState = ref.watch(khqrScannerStateProvider);
+    final torchOn = suiteState.camera.torchEnabled;
 
     return Scaffold(
-      backgroundColor: MonoRedTokens.background,
-      appBar: AppBar(
-        backgroundColor: MonoRedTokens.background,
-        elevation: 0,
-        iconTheme: const IconThemeData(color: MonoRedTokens.textPrimary),
-        title: Text(
-          l10n.scanQrTitle,
-          style: const TextStyle(
-            color: MonoRedTokens.textPrimary,
-            fontSize: MonoRedTokens.titleSize,
-            fontWeight: FontWeight.w700,
+      backgroundColor: Colors.black,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          // 1. Live Camera Feed / Test Scanner Builder
+          if (widget.scannerBuilder != null)
+            widget.scannerBuilder!(
+              context,
+              (raw) => _handleRawPayload(
+                raw,
+                sourceType: KhqrSourceType.camera,
+              ),
+            )
+          else if (_scannerController != null)
+            MobileScanner(
+              controller: _scannerController,
+              onDetect: (capture) {
+                for (final barcode in capture.barcodes) {
+                  final value = barcode.rawValue;
+                  if (value != null && value.isNotEmpty) {
+                    _handleRawPayload(
+                      value,
+                      sourceType: KhqrSourceType.camera,
+                    );
+                    break;
+                  }
+                }
+              },
+              errorBuilder: (context, error) {
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 20,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 60,
+                          height: 60,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: MonoRedTokens.accentRedSoft,
+                          ),
+                          child: const Icon(
+                            Icons.no_photography_outlined,
+                            size: 30,
+                            color: MonoRedTokens.accentRed,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          isKm
+                              ? 'ទាមទារសិទ្ធិប្រើប្រាស់កាមេរ៉ា'
+                              : 'Camera Permission Required',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 16,
+                            color: Colors.white,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          isKm
+                              ? 'សូមចុចប៊ូតុងខាងក្រោមដើម្បីបើក Settings រួចចុច Allow Camera លើទូរស័ព្ទរបស់អ្នក។'
+                              : 'Tap below to open App Settings and allow Camera permission on your device.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12.5,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        FilledButton.icon(
+                          onPressed: () async {
+                            await openAppSettings();
+                          },
+                          style: FilledButton.styleFrom(
+                            backgroundColor: MonoRedTokens.accentRed,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 22,
+                              vertical: 12,
+                            ),
+                            shape: const StadiumBorder(),
+                          ),
+                          icon: const Icon(Icons.settings_outlined, size: 18),
+                          label: Text(
+                            isKm
+                                ? 'បើកការកំណត់ (Settings)'
+                                : 'Open App Settings',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton.icon(
+                          onPressed: _requestCameraPermission,
+                          icon: const Icon(
+                            Icons.refresh_rounded,
+                            size: 16,
+                            color: Colors.white70,
+                          ),
+                          label: Text(
+                            isKm
+                                ? 'សាកល្បងបើកកាមេរ៉ាឡើងវិញ'
+                                : 'Retry Camera',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Colors.white70,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+
+          // 2. Dark Vignette + Clean KHQR Frame Cutout Overlay
+          if (widget.scannerBuilder != null || _isCameraReady)
+            IgnorePointer(
+              child: CustomPaint(
+                painter: _ScannerCutoutOverlayPainter(),
+                child: const SizedBox.expand(),
+              ),
+            ),
+
+          // 3. Floating Minimal Top Header
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                child: Row(
+                  children: [
+                    InkWell(
+                      borderRadius: BorderRadius.circular(20),
+                      onTap: () {
+                        if (context.canPop()) {
+                          context.pop();
+                        } else {
+                          context.go(AppRoutes.home);
+                        }
+                      },
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.48),
+                          shape: BoxShape.circle,
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.16),
+                          ),
+                        ),
+                        child: const Icon(
+                          Icons.chevron_left_rounded,
+                          color: Colors.white,
+                          size: 24,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Text(
+                            l10n.scanQrTitle,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: MonoRedTokens.accentRed
+                                  .withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Text(
+                              'KHQR',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.6,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset(
+                        'assets/images/bank_logo.png',
+                        width: 28,
+                        height: 28,
+                        errorBuilder: (_, _, _) => const SizedBox(
+                          width: 28,
+                          height: 28,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           ),
-        ),
-        actions: [
-          if (_scannerController != null && suiteState.mode == KhqrMode.scanQr)
-            IconButton(
-              tooltip: l10n.toggleTorchTooltip,
-              onPressed: _toggleTorch,
-              icon: Icon(
-                suiteState.camera.torchEnabled
-                    ? Icons.flashlight_on_rounded
-                    : Icons.flashlight_on_outlined,
-                color: suiteState.camera.torchEnabled
-                    ? MonoRedTokens.accentRed
-                    : MonoRedTokens.textPrimary,
+
+          // 4. Floating Bottom Instruction, Flash/Upload Pills & Error Card
+          Positioned(
+            left: 20,
+            right: 20,
+            bottom: 18,
+            child: SafeArea(
+              top: false,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (_errorMessage != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 10,
+                      ),
+                      margin: const EdgeInsets.only(bottom: 14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF2B1219).withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: MonoRedTokens.accentRed.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.error_outline_rounded,
+                            color: Color(0xFFF87171),
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              _errorMessage!,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          InkWell(
+                            onTap: () => setState(() => _errorMessage = null),
+                            child: const Icon(
+                              Icons.close_rounded,
+                              color: Colors.white70,
+                              size: 18,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                  // Sleek frosted instruction badge
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.55),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.14),
+                      ),
+                    ),
+                    child: Text(
+                      l10n.scanQrInstruction,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // Ergonomic Flash & Gallery Pills right below scanner
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (_scannerController != null) ...[
+                        _ScannerActionPill(
+                          icon: torchOn
+                              ? Icons.flashlight_on_rounded
+                              : Icons.flashlight_off_outlined,
+                          label: isKm ? 'ពិល' : 'Flash',
+                          isActive: torchOn,
+                          onTap: _toggleTorch,
+                        ),
+                        const SizedBox(width: 12),
+                      ],
+                      _ScannerActionPill(
+                        icon: Icons.photo_library_outlined,
+                        label: isKm ? 'រូបភាព QR' : 'Upload QR',
+                        onTap: _isProcessing ? null : _pickFromGallery,
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-          if (_scannerController != null && suiteState.mode == KhqrMode.scanQr)
-            IconButton(
-              tooltip: isKm ? 'ជ្រើសរូបពី Gallery' : 'Scan from Gallery',
-              onPressed: _isProcessing ? null : _pickFromGallery,
-              icon: const Icon(
-                Icons.photo_library_outlined,
-                color: MonoRedTokens.textPrimary,
-              ),
-            ),
-          if (suiteState.mode == KhqrMode.scanQr)
-            IconButton(
-              tooltip: l10n.pasteQrButton,
-              onPressed: _isProcessing ? null : _openPasteDialog,
-              icon: const Icon(
-                Icons.content_paste_go_outlined,
-                color: MonoRedTokens.textPrimary,
+          ),
+
+          // 5. Decoding Loading Overlay
+          if (_isProcessing)
+            Container(
+              color: Colors.black.withValues(alpha: 0.65),
+              child: const Center(
+                child: CircularProgressIndicator(
+                  color: MonoRedTokens.accentRed,
+                ),
               ),
             ),
         ],
       ),
-      body: SafeArea(
-        child: Column(
-          children: [
-            // Mode Switcher: SCAN_QR vs MY_QR
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-              child: Container(
-                padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                  color: MonoRedTokens.surface,
-                  borderRadius: BorderRadius.circular(MonoRedTokens.pillRadius),
-                  border: Border.all(color: MonoRedTokens.border),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _ModeTogglePill(
-                        icon: Icons.qr_code_scanner_rounded,
-                        label: isKm ? 'ស្កេន QR' : 'Scan QR',
-                        isSelected: suiteState.mode == KhqrMode.scanQr,
-                        onTap: () => _switchMode(KhqrMode.scanQr),
-                      ),
-                    ),
-                    Expanded(
-                      child: _ModeTogglePill(
-                        icon: Icons.qr_code_2_rounded,
-                        label: isKm ? 'QR របស់ខ្ញុំ' : 'My KHQR',
-                        isSelected: suiteState.mode == KhqrMode.myQr,
-                        onTap: () => _switchMode(KhqrMode.myQr),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (suiteState.mode == KhqrMode.myQr)
-              Expanded(child: _buildMyKhqrView(context))
-            else ...[
-              Expanded(
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    if (widget.scannerBuilder != null)
-                      widget.scannerBuilder!(
-                        context,
-                        (raw) => _handleRawPayload(
-                          raw,
-                          sourceType: KhqrSourceType.camera,
-                        ),
-                      )
-                    else if (_scannerController != null)
-                      MobileScanner(
-                        controller: _scannerController,
-                        onDetect: (capture) {
-                          for (final barcode in capture.barcodes) {
-                            final value = barcode.rawValue;
-                            if (value != null && value.isNotEmpty) {
-                              _handleRawPayload(
-                                value,
-                                sourceType: KhqrSourceType.camera,
-                              );
-                              break;
-                            }
-                          }
-                        },
-                        errorBuilder: (context, error) {
-                          return Center(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 24,
-                                vertical: 16,
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    width: 56,
-                                    height: 56,
-                                    decoration: const BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: MonoRedTokens.accentRedSoft,
-                                    ),
-                                    child: const Icon(
-                                      Icons.no_photography_outlined,
-                                      size: 30,
-                                      color: MonoRedTokens.accentRed,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 14),
-                                  Text(
-                                    isKm
-                                        ? 'ទាមទារសិទ្ធិប្រើប្រាស់កាមេរ៉ា'
-                                        : 'Camera Permission Required',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 16,
-                                      color: MonoRedTokens.textPrimary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 6),
-                                  Text(
-                                    isKm
-                                        ? 'សូមចុចប៊ូតុងខាងក្រោមដើម្បីបើក Settings រួចចុច Allow Camera លើទូរស័ព្ទរបស់អ្នក។'
-                                        : 'Tap below to open App Settings and allow Camera permission on your device.',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(
-                                      color: MonoRedTokens.textSecondary,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 18),
-                                  FilledButton.icon(
-                                    onPressed: () async {
-                                      await openAppSettings();
-                                    },
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: MonoRedTokens.accentRed,
-                                      foregroundColor: MonoRedTokens.onAccentRed,
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 22,
-                                        vertical: 12,
-                                      ),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(
-                                          MonoRedTokens.buttonRadius,
-                                        ),
-                                      ),
-                                    ),
-                                    icon: const Icon(
-                                      Icons.settings_outlined,
-                                      size: 18,
-                                    ),
-                                    label: Text(
-                                      isKm
-                                          ? 'បើកការកំណត់ទូរស័ព្ទ (Open Settings)'
-                                          : 'Open App Settings',
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 13,
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  TextButton.icon(
-                                    onPressed: _requestCameraPermission,
-                                    icon: const Icon(
-                                      Icons.refresh_rounded,
-                                      size: 16,
-                                      color: MonoRedTokens.textSecondary,
-                                    ),
-                                    label: Text(
-                                      isKm
-                                          ? 'សាកល្បងបើកកាមេរ៉ាឡើងវិញ'
-                                          : 'Retry Camera',
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        color: MonoRedTokens.textSecondary,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    if (widget.scannerBuilder != null || _isCameraReady)
-                      IgnorePointer(
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Container(color: MonoRedTokens.scannerBackdrop.withValues(alpha: 0.25)),
-                            Center(
-                              child: CustomPaint(
-                                painter: _ScannerFramePainter(),
-                                child: const SizedBox(width: 240, height: 240),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    if (_isProcessing)
-                      Container(
-                        color: MonoRedTokens.scannerBackdrop,
-                        child: const Center(
-                          child: CircularProgressIndicator(
-                            color: MonoRedTokens.accentRed,
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              Container(
-                color: MonoRedTokens.background,
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (_errorMessage != null) ...[
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        margin: const EdgeInsets.only(bottom: 12),
-                        decoration: BoxDecoration(
-                          color: MonoRedTokens.accentRedSoft,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(
-                            color: MonoRedTokens.accentRed.withValues(alpha: 0.4),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.error_outline,
-                              color: MonoRedTokens.accentRed,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                _errorMessage!,
-                                style: const TextStyle(
-                                  color: MonoRedTokens.textPrimary,
-                                  fontSize: MonoRedTokens.captionSize,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                    Text(
-                      l10n.scanQrInstruction,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: MonoRedTokens.textSecondary,
-                        fontSize: MonoRedTokens.captionSize,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: MonoRedTokens.textPrimary,
-                        backgroundColor: MonoRedTokens.surface,
-                        side: const BorderSide(color: MonoRedTokens.border),
-                        shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(MonoRedTokens.buttonRadius),
-                        ),
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                      ),
-                      onPressed: _isProcessing ? null : _openPasteDialog,
-                      icon: const Icon(Icons.paste_outlined, size: 18),
-                      label: Text(l10n.pasteQrButton),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
     );
   }
 }
 
-class _ModeTogglePill extends StatelessWidget {
-  const _ModeTogglePill({
+class _ScannerActionPill extends StatelessWidget {
+  const _ScannerActionPill({
     required this.icon,
     required this.label,
-    required this.isSelected,
-    required this.onTap,
+    this.isActive = false,
+    this.onTap,
   });
 
   final IconData icon;
   final String label;
-  final bool isSelected;
-  final VoidCallback onTap;
+  final bool isActive;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return InkWell(
       onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(vertical: 9),
+      borderRadius: BorderRadius.circular(24),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
         decoration: BoxDecoration(
-          color:
-              isSelected ? MonoRedTokens.accentWhite : Colors.transparent,
-          borderRadius: BorderRadius.circular(MonoRedTokens.pillRadius),
+          color: isActive
+              ? MonoRedTokens.accentRed
+              : Colors.black.withValues(alpha: 0.58),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(
+            color: isActive
+                ? MonoRedTokens.accentRed
+                : Colors.white.withValues(alpha: 0.22),
+          ),
         ),
         child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
               icon,
-              size: 16,
-              color: isSelected
-                  ? MonoRedTokens.onAccentWhite
-                  : MonoRedTokens.textSecondary,
+              color: Colors.white,
+              size: 18,
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 8),
             Text(
               label,
-              style: TextStyle(
-                color: isSelected
-                    ? MonoRedTokens.onAccentWhite
-                    : MonoRedTokens.textSecondary,
-                fontWeight: FontWeight.w700,
-                fontSize: MonoRedTokens.captionSize,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -1049,135 +746,93 @@ class _ModeTogglePill extends StatelessWidget {
   }
 }
 
-class _ScannerFramePainter extends CustomPainter {
+class _ScannerCutoutOverlayPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final basePaint = Paint()
-      ..color = MonoRedTokens.textPrimary.withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-
-    final rrect = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      const Radius.circular(20),
+    final scanSide = (size.width * 0.66).clamp(210.0, 265.0);
+    final frameRect = Rect.fromCenter(
+      center: Offset(size.width / 2, size.height * 0.44),
+      width: scanSide,
+      height: scanSide,
     );
-    canvas.drawRRect(rrect, basePaint);
+    final frameRRect = RRect.fromRectAndRadius(
+      frameRect,
+      const Radius.circular(22),
+    );
 
+    // Darken outside the scan window cleanly
+    canvas.saveLayer(Offset.zero & size, Paint());
+    canvas.drawRect(
+      Offset.zero & size,
+      Paint()..color = Colors.black.withValues(alpha: 0.52),
+    );
+    canvas.drawRRect(
+      frameRRect,
+      Paint()..blendMode = BlendMode.dstOut,
+    );
+    canvas.restore();
+
+    // Subtle thin outline
+    canvas.drawRRect(
+      frameRRect,
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.35)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+
+    // Bold crimson corner brackets
     final cornerPaint = Paint()
       ..color = MonoRedTokens.accentRed
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
+      ..strokeWidth = 4.0
       ..strokeCap = StrokeCap.round;
 
-    const c = 28.0;
-    const r = 20.0;
+    const c = 30.0;
+    const r = 22.0;
+    final l = frameRect.left;
+    final t = frameRect.top;
+    final ri = frameRect.right;
+    final b = frameRect.bottom;
+
     // Top-left
     canvas.drawPath(
       Path()
-        ..moveTo(0, c)
-        ..lineTo(0, r)
-        ..quadraticBezierTo(0, 0, r, 0)
-        ..lineTo(c, 0),
+        ..moveTo(l, t + c)
+        ..lineTo(l, t + r)
+        ..quadraticBezierTo(l, t, l + r, t)
+        ..lineTo(l + c, t),
       cornerPaint,
     );
     // Top-right
     canvas.drawPath(
       Path()
-        ..moveTo(size.width - c, 0)
-        ..lineTo(size.width - r, 0)
-        ..quadraticBezierTo(size.width, 0, size.width, r)
-        ..lineTo(size.width, c),
+        ..moveTo(ri - c, t)
+        ..lineTo(ri - r, t)
+        ..quadraticBezierTo(ri, t, ri, t + r)
+        ..lineTo(ri, t + c),
       cornerPaint,
     );
     // Bottom-left
     canvas.drawPath(
       Path()
-        ..moveTo(0, size.height - c)
-        ..lineTo(0, size.height - r)
-        ..quadraticBezierTo(0, size.height, r, size.height)
-        ..lineTo(c, size.height),
+        ..moveTo(l, b - c)
+        ..lineTo(l, b - r)
+        ..quadraticBezierTo(l, b, l + r, b)
+        ..lineTo(l + c, b),
       cornerPaint,
     );
     // Bottom-right
     canvas.drawPath(
       Path()
-        ..moveTo(size.width - c, size.height)
-        ..lineTo(size.width - r, size.height)
-        ..quadraticBezierTo(
-          size.width,
-          size.height,
-          size.width,
-          size.height - r,
-        )
-        ..lineTo(size.width, size.height - c),
+        ..moveTo(ri - c, b)
+        ..lineTo(ri - r, b)
+        ..quadraticBezierTo(ri, b, ri, b - r)
+        ..lineTo(ri, b - c),
       cornerPaint,
     );
   }
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
-}
-
-class _PasteKhqrDialog extends StatefulWidget {
-  const _PasteKhqrDialog();
-
-  @override
-  State<_PasteKhqrDialog> createState() => _PasteKhqrDialogState();
-}
-
-class _PasteKhqrDialogState extends State<_PasteKhqrDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      backgroundColor: MonoRedTokens.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(MonoRedTokens.cardRadius),
-        side: const BorderSide(color: MonoRedTokens.border),
-      ),
-      title: Text(
-        l10n.pasteQrDialogTitle,
-        style: const TextStyle(color: MonoRedTokens.textPrimary),
-      ),
-      content: TextField(
-        controller: _controller,
-        maxLines: 3,
-        style: const TextStyle(color: MonoRedTokens.textPrimary),
-        decoration: InputDecoration(
-          hintText: l10n.pasteQrHint,
-          hintStyle: const TextStyle(color: MonoRedTokens.textMuted),
-          filled: true,
-          fillColor: MonoRedTokens.surfaceElevated,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(MonoRedTokens.inputRadius),
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(
-            l10n.cancelButton,
-            style: const TextStyle(color: MonoRedTokens.textSecondary),
-          ),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: MonoRedTokens.accentRed,
-            foregroundColor: MonoRedTokens.onAccentRed,
-          ),
-          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: Text(l10n.lookupRecipientButton),
-        ),
-      ],
-    );
-  }
 }

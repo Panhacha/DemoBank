@@ -1,4 +1,4 @@
-import 'package:demo_bank_app/core/theme/glass_container.dart';
+import 'package:demo_bank_app/core/widgets/apple_ui.dart';
 import 'package:demo_bank_app/features/notifications/domain/notification_item.dart';
 import 'package:demo_bank_app/features/notifications/domain/push_models.dart';
 import 'package:demo_bank_app/features/notifications/presentation/notifications_providers.dart';
@@ -162,74 +162,83 @@ class _PushPermissionScreenState extends ConsumerState<PushPermissionScreen>
     final service = ref.watch(pushNotificationServiceProvider);
 
     return Scaffold(
+      backgroundColor: AppleColors.scaffoldBg(context),
       appBar: AppBar(
-        title: Text(isKm ? 'ការជូនដំណឹង Push' : 'Push Notifications'),
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        title: Text(
+          isKm ? 'ការជូនដំណឹង Push' : 'Push Notifications',
+          style: const TextStyle(
+            fontSize: 20,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+          ),
+        ),
       ),
       body: SafeArea(
+        bottom: false,
         child: permAsync.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (_, _) => Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.error_outline_rounded, size: 48),
-                  const SizedBox(height: 12),
-                  Text(
-                    isKm
-                        ? 'មិនអាចពិនិត្យសិទ្ធិជូនដំណឹងបានទេ'
-                        : 'Could not check notification permission',
-                  ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: () => ref
-                        .read(pushPermissionStateProvider.notifier)
-                        .refresh(),
-                    child: Text(isKm ? 'ព្យាយាមម្តងទៀត' : 'Try again'),
-                  ),
-                ],
-              ),
-            ),
+          loading: () => const Center(child: CircularProgressIndicator.adaptive()),
+          error: (_, _) => AppleContentUnavailableCard(
+            icon: Icons.error_outline_rounded,
+            accentColor: AppleColors.red,
+            title: isKm
+                ? 'មិនអាចពិនិត្យសិទ្ធិជូនដំណឹងបានទេ'
+                : 'Could not check notification permission',
+            message: isKm
+                ? 'សូមព្យាយាមម្តងទៀតដើម្បីផ្ទៀងផ្ទាត់ស្ថានភាពសិទ្ធិ។'
+                : 'Please try again to verify permission status.',
+            actionLabel: isKm ? 'ព្យាយាមម្តងទៀត' : 'Try again',
+            actionIcon: Icons.refresh_rounded,
+            onAction: () =>
+                ref.read(pushPermissionStateProvider.notifier).refresh(),
           ),
           data: (permState) {
             final isGranted = permState.isGranted;
             final isDenied = permState.isDenied;
+            final statusColor = isGranted
+                ? AppleColors.green
+                : isDenied
+                    ? AppleColors.red
+                    : AppleColors.blue;
 
             return ListView(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 112),
               children: [
-                GlassContainer(
-                  borderRadius: 22,
-                  padding: const EdgeInsets.all(16),
+                AppleGroupedCard(
+                  blur: isDark,
+                  borderRadius: 24,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 24,
+                  ),
                   child: Column(
                     children: [
                       Container(
-                        width: 56,
-                        height: 56,
+                        width: 62,
+                        height: 62,
                         decoration: BoxDecoration(
-                          color: (isGranted
-                                  ? const Color(0xFF10B981)
-                                  : isDenied
-                                      ? const Color(0xFFEF4444)
-                                      : Colors.white)
-                              .withValues(alpha: 0.14),
-                          shape: BoxShape.circle,
+                          color: statusColor.withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: statusColor.withValues(alpha: 0.34),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: statusColor.withValues(alpha: 0.22),
+                              blurRadius: 20,
+                              spreadRadius: 1,
+                            ),
+                          ],
                         ),
                         child: Icon(
                           isGranted
                               ? Icons.notifications_active_rounded
                               : isDenied
                                   ? Icons.notifications_off_rounded
-                                  : Icons.notifications_outlined,
-                          size: 34,
-                          color: isGranted
-                              ? const Color(0xFF10B981)
-                              : isDenied
-                                  ? const Color(0xFFEF4444)
-                                  : (isDark
-                                      ? Colors.white
-                                      : theme.colorScheme.primary),
+                                  : Icons.notifications_rounded,
+                          size: 32,
+                          color: statusColor,
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -248,6 +257,7 @@ class _PushPermissionScreenState extends ConsumerState<PushPermissionScreen>
                         textAlign: TextAlign.center,
                         style: theme.textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -257,7 +267,8 @@ class _PushPermissionScreenState extends ConsumerState<PushPermissionScreen>
                             : 'Get instant alerts for money received, transfers, critical security activity, and upcoming bills.',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
-                          color: isDark ? Colors.white70 : Colors.black54,
+                          color: AppleColors.secondaryText(context),
+                          height: 1.4,
                         ),
                       ),
                     ],
@@ -265,25 +276,32 @@ class _PushPermissionScreenState extends ConsumerState<PushPermissionScreen>
                 ),
                 const SizedBox(height: 16),
 
-                // Benefits + Privacy explanation
-                GlassContainer(
+                // Apple Grouped Inset Benefits + Privacy explanation
+                AppleGroupedCard(
+                  blur: isDark,
                   borderRadius: 20,
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _BenefitRow(
                         icon: Icons.swap_horiz_rounded,
-                        color: const Color(0xFF10B981),
+                        color: AppleColors.green,
                         title: isKm ? 'ប្រតិបត្តិការភ្លាមៗ' : 'Instant transactions',
                         subtitle: isKm
                             ? 'ដឹងភ្លាមៗពេលទទួល ឬផ្ទេរប្រាក់ជោគជ័យ'
                             : 'Know immediately when money arrives or leaves',
                       ),
-                      const SizedBox(height: 12),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: AppleHairlineDivider(indent: 48),
+                      ),
                       _BenefitRow(
-                        icon: Icons.shield_outlined,
-                        color: const Color(0xFFEF4444),
+                        icon: Icons.shield_rounded,
+                        color: AppleColors.red,
                         title: isKm
                             ? 'សុវត្ថិភាពខ្ពស់ (High Importance)'
                             : 'Critical security alerts',
@@ -291,10 +309,13 @@ class _PushPermissionScreenState extends ConsumerState<PushPermissionScreen>
                             ? 'ការព្រមានការចូលពីឧបករណ៍ថ្មី ឬសកម្មភាពគួរឲ្យសង្ស័យ'
                             : 'High-priority alerts for new logins or suspicious activity',
                       ),
-                      const SizedBox(height: 12),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: AppleHairlineDivider(indent: 48),
+                      ),
                       _BenefitRow(
-                        icon: Icons.lock_outline_rounded,
-                        color: const Color(0xFFF59E0B),
+                        icon: Icons.lock_rounded,
+                        color: AppleColors.orange,
                         title: isKm
                             ? 'ឯកជនភាពលើ Lock Screen'
                             : 'Lock-screen privacy by default',
@@ -308,23 +329,20 @@ class _PushPermissionScreenState extends ConsumerState<PushPermissionScreen>
                 const SizedBox(height: 14),
 
                 // Firebase status notice (transparent real vs demo info)
-                if (!service.isFirebaseAvailable)
-                  Container(
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.35),
-                      ),
-                    ),
+                if (!service.isFirebaseAvailable) ...[
+                  AppleGroupedCard(
+                    blur: isDark,
+                    borderRadius: 16,
+                    color: AppleColors.orange.withValues(alpha: 0.12),
+                    borderColor: AppleColors.orange.withValues(alpha: 0.30),
+                    padding: const EdgeInsets.all(14),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const Icon(
                           Icons.info_outline_rounded,
                           size: 18,
-                          color: Color(0xFFF59E0B),
+                          color: AppleColors.orange,
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -338,13 +356,20 @@ class _PushPermissionScreenState extends ConsumerState<PushPermissionScreen>
                       ],
                     ),
                   ),
-                const SizedBox(height: 20),
+                  const SizedBox(height: 16),
+                ],
 
-                // Primary CTA
+                // Apple Stadium Pill CTAs
                 if (isDenied) ...[
                   FilledButton.icon(
                     onPressed: () => _showSystemSettingsHelp(context, isKm),
-                    icon: const Icon(Icons.settings_outlined),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      shape: const StadiumBorder(),
+                      backgroundColor: isDark ? Colors.white : AppleColors.blue,
+                      foregroundColor: isDark ? Colors.black : Colors.white,
+                    ),
+                    icon: const Icon(Icons.settings_rounded),
                     label: Text(
                       isKm
                           ? 'របៀបបើកក្នុងការកំណត់ប្រព័ន្ធ'
@@ -356,6 +381,10 @@ class _PushPermissionScreenState extends ConsumerState<PushPermissionScreen>
                     onPressed: () => ref
                         .read(pushPermissionStateProvider.notifier)
                         .refresh(),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50),
+                      shape: const StadiumBorder(),
+                    ),
                     child: Text(
                       isKm ? 'ពិនិត្យស្ថានភាពម្តងទៀត' : 'Re-check permission',
                     ),
@@ -364,11 +393,17 @@ class _PushPermissionScreenState extends ConsumerState<PushPermissionScreen>
                   FilledButton.icon(
                     onPressed:
                         _isRequesting ? null : () => _onEnablePressed(isKm),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      shape: const StadiumBorder(),
+                      backgroundColor: isDark ? Colors.white : AppleColors.blue,
+                      foregroundColor: isDark ? Colors.black : Colors.white,
+                    ),
                     icon: _isRequesting
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator.adaptive(strokeWidth: 2),
                           )
                         : const Icon(Icons.notifications_active_rounded),
                     label: Text(
@@ -380,11 +415,18 @@ class _PushPermissionScreenState extends ConsumerState<PushPermissionScreen>
                     onPressed: () {
                       if (context.canPop()) context.pop();
                     },
+                    style: TextButton.styleFrom(foregroundColor: AppleColors.blue),
                     child: Text(isKm ? 'ពេលក្រោយ' : 'Maybe later'),
                   ),
                 ] else ...[
                   FilledButton.icon(
                     onPressed: () => _sendLocalPreview(isKm),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      shape: const StadiumBorder(),
+                      backgroundColor: isDark ? Colors.white : AppleColors.blue,
+                      foregroundColor: isDark ? Colors.black : Colors.white,
+                    ),
                     icon: const Icon(Icons.send_rounded),
                     label: Text(
                       isKm
@@ -397,6 +439,10 @@ class _PushPermissionScreenState extends ConsumerState<PushPermissionScreen>
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () => _sendLocalPreview(isKm),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(50),
+                      shape: const StadiumBorder(),
+                    ),
                     icon: const Icon(Icons.science_outlined, size: 18),
                     label: Text(
                       isKm
@@ -430,20 +476,11 @@ class _BenefitRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: 0.14),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, size: 18, color: color),
-        ),
-        const SizedBox(width: 12),
+        AppleIconBadge(icon: icon, color: color, size: 34),
+        const SizedBox(width: 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -451,14 +488,15 @@ class _BenefitRow extends StatelessWidget {
               Text(
                 title,
                 style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 subtitle,
                 style: theme.textTheme.bodySmall?.copyWith(
-                  color: isDark ? Colors.white60 : Colors.black54,
+                  color: AppleColors.secondaryText(context),
+                  height: 1.35,
                 ),
               ),
             ],
