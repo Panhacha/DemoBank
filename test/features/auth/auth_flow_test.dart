@@ -46,10 +46,7 @@ class _TestBiometricService implements BiometricService {
 }
 
 class _TestAuthRepository implements AuthRepository {
-  _TestAuthRepository({
-    this.profile,
-    this.expectedPin = '123456',
-  });
+  _TestAuthRepository({this.profile, this.expectedPin = '123456'});
 
   final _stream = StreamController<String?>.broadcast();
   UserProfile? profile;
@@ -70,10 +67,7 @@ class _TestAuthRepository implements AuthRepository {
     required String fullName,
     String? language,
   }) async {
-    profile = profile?.copyWith(
-      fullName: fullName,
-      language: language,
-    );
+    profile = profile?.copyWith(fullName: fullName, language: language);
   }
 
   @override
@@ -170,6 +164,9 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Sign In'));
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
     await tester.ensureVisible(find.text('Register'));
     await tester.tap(find.text('Register'));
     await tester.pumpAndSettle();
@@ -181,6 +178,29 @@ void main() {
     await tester.enterText(fields.at(3), 'secret123');
     await tester.enterText(fields.at(4), 'secret123');
 
+    final sendCodeBtn = find.text('Send demo SMS code');
+    await tester.ensureVisible(sendCodeBtn);
+    await tester.tap(sendCodeBtn);
+    await tester.pump();
+
+    await tester.enterText(
+      find.byKey(const ValueKey('registration-demo-otp')),
+      '000000',
+    );
+    await tester.tap(find.text('Verify code'));
+    await tester.pump();
+    expect(find.text('Incorrect demo code.'), findsOneWidget);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('registration-demo-otp')),
+      '246810',
+    );
+    await tester.tap(find.text('Verify code'));
+    await tester.pump();
+    expect(find.text('Verified in demo mode only'), findsOneWidget);
+
+    await tester.tap(find.text('I agree to the Demo Bank terms'));
+    await tester.pump();
     final submitBtn = find.widgetWithText(FilledButton, 'Create Account');
     await tester.ensureVisible(submitBtn);
     await tester.tap(submitBtn);
@@ -199,132 +219,138 @@ void main() {
     expect(find.text('Hello, Dara Chan'), findsOneWidget);
   });
 
-  testWidgets('Returning user enters home directly without LockScreen and verifyPin enforces attempts', (
-    WidgetTester tester,
-  ) async {
-    final repo = _TestAuthRepository(
-      profile: UserProfile(
-        id: 'u1',
-        fullName: 'Sokha',
-        hasPin: true,
-        createdAt: DateTime(2026),
-        email: 'sokha@example.com',
-      ),
-      expectedPin: '654321',
-    );
+  testWidgets(
+    'Returning user enters home directly without LockScreen and verifyPin enforces attempts',
+    (WidgetTester tester) async {
+      final repo = _TestAuthRepository(
+        profile: UserProfile(
+          id: 'u1',
+          fullName: 'Sokha',
+          hasPin: true,
+          createdAt: DateTime(2026),
+          email: 'sokha@example.com',
+        ),
+        expectedPin: '654321',
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          splashDurationProvider.overrideWithValue(Duration.zero),
-          authRepositoryProvider.overrideWithValue(repo),
-          secureStorageProvider.overrideWithValue(_TestSecureStorage()),
-          biometricServiceProvider.overrideWithValue(
-            _TestBiometricService(supported: false),
-          ),
-        ],
-        child: const DemoBankApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            splashDurationProvider.overrideWithValue(Duration.zero),
+            authRepositoryProvider.overrideWithValue(repo),
+            secureStorageProvider.overrideWithValue(_TestSecureStorage()),
+            biometricServiceProvider.overrideWithValue(
+              _TestBiometricService(supported: false),
+            ),
+          ],
+          child: const DemoBankApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Unlock Demo Bank'), findsNothing);
-    expect(find.text('Hello, Sokha'), findsOneWidget);
+      expect(find.text('Unlock Demo Bank'), findsNothing);
+      expect(find.text('Hello, Sokha'), findsOneWidget);
 
-    for (var i = 0; i < 5; i++) {
-      expect(await repo.verifyPin('000000'), isFalse);
-    }
+      for (var i = 0; i < 5; i++) {
+        expect(await repo.verifyPin('000000'), isFalse);
+      }
 
-    await expectLater(
-      () => repo.verifyPin('654321'),
-      throwsA(isA<AuthFailure>()),
-    );
-  });
+      await expectLater(
+        () => repo.verifyPin('654321'),
+        throwsA(isA<AuthFailure>()),
+      );
+    },
+  );
 
-  testWidgets('App stays unlocked when resumed after background and can sign out or re-enter demo', (
-    WidgetTester tester,
-  ) async {
-    var now = DateTime(2026, 11, 12, 10, 0, 0);
-    final repo = _TestAuthRepository(
-      profile: UserProfile(
-        id: 'u1',
-        fullName: 'Bopha',
-        hasPin: true,
-        createdAt: DateTime(2026),
-        email: 'bopha@example.com',
-      ),
-      expectedPin: '112233',
-    );
+  testWidgets(
+    'App stays unlocked when resumed after background and can sign out or re-enter demo',
+    (WidgetTester tester) async {
+      var now = DateTime(2026, 11, 12, 10, 0, 0);
+      final repo = _TestAuthRepository(
+        profile: UserProfile(
+          id: 'u1',
+          fullName: 'Bopha',
+          hasPin: true,
+          createdAt: DateTime(2026),
+          email: 'bopha@example.com',
+        ),
+        expectedPin: '112233',
+      );
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          splashDurationProvider.overrideWithValue(Duration.zero),
-          authRepositoryProvider.overrideWithValue(repo),
-          secureStorageProvider.overrideWithValue(_TestSecureStorage()),
-          biometricServiceProvider.overrideWithValue(_TestBiometricService()),
-          appClockProvider.overrideWithValue(() => now),
-        ],
-        child: const DemoBankApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            splashDurationProvider.overrideWithValue(Duration.zero),
+            authRepositoryProvider.overrideWithValue(repo),
+            secureStorageProvider.overrideWithValue(_TestSecureStorage()),
+            biometricServiceProvider.overrideWithValue(_TestBiometricService()),
+            appClockProvider.overrideWithValue(() => now),
+          ],
+          child: const DemoBankApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Hello, Bopha'), findsOneWidget);
+      expect(find.text('Hello, Bopha'), findsOneWidget);
 
-    // Pause for 5 minutes -> stays unlocked when returning to app
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
-    now = now.add(const Duration(minutes: 5));
-    tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-    await tester.pumpAndSettle();
-    expect(find.text('Hello, Bopha'), findsOneWidget);
-    expect(find.text('Unlock Demo Bank'), findsNothing);
+      // Pause for 5 minutes -> stays unlocked when returning to app
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      now = now.add(const Duration(minutes: 5));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(find.text('Hello, Bopha'), findsOneWidget);
+      expect(find.text('Unlock Demo Bank'), findsNothing);
 
-    await tester.tap(find.byIcon(Icons.settings_outlined).first);
-    await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.settings_outlined).first);
+      await tester.pumpAndSettle();
 
-    expect(find.text('Settings'), findsOneWidget);
-    await tester.scrollUntilVisible(find.text('Sign Out'), 200);
-    await tester.ensureVisible(find.text('Sign Out'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Sign Out'));
-    await tester.pumpAndSettle();
+      expect(find.text('Settings'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Sign Out'), 200);
+      await tester.ensureVisible(find.text('Sign Out'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Sign Out'));
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign Out'));
-    await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign Out'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Welcome Back'), findsOneWidget);
-  });
+      expect(find.text('Welcome Back'), findsOneWidget);
+    },
+  );
 
-  testWidgets('Real Supabase mode rejects short password and does not bypass to fake demo', (
-    WidgetTester tester,
-  ) async {
-    tester.view.physicalSize = const Size(1080, 2340);
-    tester.view.devicePixelRatio = 3.0;
-    addTearDown(tester.view.reset);
+  testWidgets(
+    'Real Supabase mode rejects short password and does not bypass to fake demo',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(1080, 2340);
+      tester.view.devicePixelRatio = 3.0;
+      addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          instantDemoLaunchProvider.overrideWithValue(false),
-          splashDurationProvider.overrideWithValue(Duration.zero),
-          secureStorageProvider.overrideWithValue(_TestSecureStorage()),
-          biometricServiceProvider.overrideWithValue(_TestBiometricService()),
-        ],
-        child: const DemoBankApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            instantDemoLaunchProvider.overrideWithValue(false),
+            splashDurationProvider.overrideWithValue(Duration.zero),
+            secureStorageProvider.overrideWithValue(_TestSecureStorage()),
+            biometricServiceProvider.overrideWithValue(_TestBiometricService()),
+          ],
+          child: const DemoBankApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    final fields = find.byType(TextFormField);
-    await tester.enterText(fields.at(0), 'panha@gmail.com');
-    await tester.enterText(fields.at(1), '123');
-    await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
-    await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Sign In'));
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
 
-    // Must remain on login screen and never enter fake demo dashboard
-    expect(find.text('Hello, panha'), findsNothing);
-    expect(find.widgetWithText(FilledButton, 'Sign In'), findsOneWidget);
-  });
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'panha@gmail.com');
+      await tester.enterText(fields.at(1), '123');
+      await tester.tap(find.widgetWithText(FilledButton, 'Sign In'));
+      await tester.pumpAndSettle();
+
+      // Must remain on login screen and never enter fake demo dashboard
+      expect(find.text('Hello, panha'), findsNothing);
+      expect(find.widgetWithText(FilledButton, 'Sign In'), findsOneWidget);
+    },
+  );
 }
-

@@ -8,6 +8,7 @@ import 'package:demo_bank_app/features/auth/presentation/auth_providers.dart';
 import 'package:demo_bank_app/features/auth/presentation/auth_splash_screen.dart';
 import 'package:demo_bank_app/features/auth/presentation/lock_screen.dart';
 import 'package:demo_bank_app/features/auth/presentation/login_screen.dart';
+import 'package:demo_bank_app/features/auth/presentation/onboarding_demo_screen.dart';
 import 'package:demo_bank_app/features/auth/presentation/pin_setup_screen.dart';
 import 'package:demo_bank_app/features/auth/presentation/register_screen.dart';
 import 'package:demo_bank_app/features/dashboard/presentation/dashboard_screen.dart';
@@ -78,14 +79,19 @@ import 'package:go_router/go_router.dart';
 
 /// Global navigator key for presenting modals, overlays, and top alerts.
 final rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'rootNavigator');
+
 /// Shell navigator key hosting all authenticated screens above the persistent bottom bar.
-final shellNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'shellNavigator');
+final shellNavigatorKey = GlobalKey<NavigatorState>(
+  debugLabel: 'shellNavigator',
+);
 
 /// Named route paths used across the Demo Bank app.
 abstract final class AppRoutes {
   static const String splash = '/splash';
   static const String login = '/login';
   static const String register = '/register';
+  static const String welcome = '/welcome';
+  static const String passwordResetDemo = '/password-reset/demo';
   static const String setupPin = '/setup-pin';
   static const String lock = '/lock';
   static const String home = '/';
@@ -142,17 +148,22 @@ abstract final class AppRoutes {
   static const String securityKycAdmin = '/security/kyc/admin';
   static const String multiCurrency = '/services/multicurrency';
   static const String currencyExchange = '/services/exchange';
-  static const String internationalTransfer = '/services/international-transfer';
-  static const String internationalTransferWizard = '/services/international-transfer/new';
-  static const String internationalTransferDetail = '/services/international-transfer/:id';
+  static const String internationalTransfer =
+      '/services/international-transfer';
+  static const String internationalTransferWizard =
+      '/services/international-transfer/new';
+  static const String internationalTransferDetail =
+      '/services/international-transfer/:id';
   static const String profilePersonalInfo = '/profile/personal-info';
   static const String profileHistory = '/profile/history';
   static const String profileChangeRequests = '/profile/change-requests';
-  static const String profileRequestIdentityChange = '/profile/request-identity-change';
+  static const String profileRequestIdentityChange =
+      '/profile/request-identity-change';
   static const String profileAccountInfo = '/profile/account-info';
 
   static String savingsDetailPath(String accountId) => '/savings/$accountId';
-  static String savingsGoalDetailPath(String goalId) => '/savings/goals/$goalId';
+  static String savingsGoalDetailPath(String goalId) =>
+      '/savings/goals/$goalId';
 }
 
 /// Global [GoRouter] provider with authentication, PIN setup, and lock guards.
@@ -176,9 +187,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       final snapshot = authAsync.requireValue;
       switch (snapshot.status) {
         case AuthFlowStatus.unauthenticated:
-          final isAuthRoute =
-              location == AppRoutes.login || location == AppRoutes.register;
-          return isAuthRoute ? null : AppRoutes.login;
+          final isPublicRoute =
+              location == AppRoutes.login ||
+              location == AppRoutes.register ||
+              location == AppRoutes.welcome ||
+              location == AppRoutes.passwordResetDemo;
+          if (isPublicRoute) return null;
+          return location == AppRoutes.splash
+              ? AppRoutes.welcome
+              : AppRoutes.login;
 
         case AuthFlowStatus.needsPinSetup:
           return location == AppRoutes.setupPin ? null : AppRoutes.setupPin;
@@ -187,9 +204,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           return location == AppRoutes.lock ? null : AppRoutes.lock;
 
         case AuthFlowStatus.authenticated:
-          final isPreHomeRoute = location == AppRoutes.splash ||
+          final isPreHomeRoute =
+              location == AppRoutes.splash ||
               location == AppRoutes.login ||
               location == AppRoutes.register ||
+              location == AppRoutes.welcome ||
+              location == AppRoutes.passwordResetDemo ||
               location == AppRoutes.setupPin ||
               location == AppRoutes.lock;
           return isPreHomeRoute ? AppRoutes.home : null;
@@ -205,6 +225,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.login,
         name: 'login',
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.welcome,
+        name: 'welcome',
+        builder: (context, state) => const DemoBankWelcomeScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.passwordResetDemo,
+        name: 'passwordResetDemo',
+        builder: (context, state) => const DemoPasswordResetScreen(),
       ),
       GoRoute(
         path: AppRoutes.register,
@@ -233,375 +263,389 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             name: 'home',
             builder: (context, state) => const DashboardScreen(),
           ),
-      GoRoute(
-        path: AppRoutes.profile,
-        name: 'profile',
-        builder: (context, state) => const ProfileHomeScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.profilePersonalInfo,
-        name: 'profilePersonalInfo',
-        builder: (context, state) => const PersonalInfoScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.profileHistory,
-        name: 'profileHistory',
-        builder: (context, state) => const ProfileHistoryScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.profileChangeRequests,
-        name: 'profileChangeRequests',
-        builder: (context, state) => const ChangeRequestStatusScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.profileRequestIdentityChange,
-        name: 'profileRequestIdentityChange',
-        builder: (context, state) => const IdentityChangeRequestScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.profileAccountInfo,
-        name: 'profileAccountInfo',
-        builder: (context, state) {
-          final accountId = state.extra is String ? state.extra as String : null;
-          return AccountInfoScreen(initialAccountId: accountId);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.accounts,
-        name: 'accounts',
-        builder: (context, state) => const AccountsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.openAccount,
-        name: 'openAccount',
-        builder: (context, state) => const OpenAccountScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.accountDetail,
-        name: 'accountDetail',
-        builder: (context, state) {
-          final id = state.pathParameters['id'] ?? '';
-          return AccountDetailScreen(accountId: id);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.settings,
-        name: 'settings',
-        builder: (context, state) => const SettingsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.changePin,
-        name: 'changePin',
-        builder: (context, state) => const PinSetupScreen(isChangeFlow: true),
-      ),
-      GoRoute(
-        path: AppRoutes.transfer,
-        name: 'transfer',
-        builder: (context, state) => const TransferScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.transferReview,
-        name: 'transferReview',
-        builder: (context, state) {
-          final args = state.extra;
-          if (args is! TransferReviewArgs) {
-            return const TransferScreen();
-          }
-          return TransferReviewScreen(args: args);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.transferReceipt,
-        name: 'transferReceipt',
-        builder: (context, state) {
-          final receipt = state.extra;
-          if (receipt is! TransferReceipt) {
-            return const DashboardScreen();
-          }
-          return TransferReceiptScreen(receipt: receipt);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.receiveQr,
-        name: 'receiveQr',
-        builder: (context, state) => const ReceiveQrScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.scanQr,
-        name: 'scanQr',
-        builder: (context, state) => const ScanQrScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.qrPayConfirm,
-        name: 'qrPayConfirm',
-        builder: (context, state) {
-          final args = state.extra;
-          if (args is! QrPayConfirmArgs) {
-            return const ScanQrScreen();
-          }
-          return QrPayConfirmScreen(args: args);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.qrLoginApprove,
-        name: 'qrLoginApprove',
-        builder: (context, state) {
-          final payload = state.extra;
-          if (payload is! QrLoginPayload) {
-            return const ScanQrScreen();
-          }
-          return QrLoginApproveScreen(payload: payload);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.history,
-        name: 'history',
-        builder: (context, state) => const TransactionHistoryScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.analytics,
-        name: 'analytics',
-        builder: (context, state) => const AnalyticsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.paymentHub,
-        name: 'paymentHub',
-        builder: (context, state) => const PaymentHubScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.phoneTopUp,
-        name: 'phoneTopUp',
-        builder: (context, state) => const PhoneTopUpScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.billPayment,
-        name: 'billPayment',
-        builder: (context, state) => const BillPaymentScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.paymentReceipt,
-        name: 'paymentReceipt',
-        builder: (context, state) {
-          final receipt = state.extra;
-          if (receipt is! PaymentReceipt) {
-            return const DashboardScreen();
-          }
-          return PaymentReceiptScreen(receipt: receipt);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.cards,
-        name: 'cards',
-        builder: (context, state) => const CardsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.support,
-        name: 'support',
-        builder: (context, state) => const SupportTicketsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.loans,
-        name: 'loans',
-        builder: (context, state) => const QuickLoanScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.quickCash,
-        name: 'quickCash',
-        builder: (context, state) => const QuickCashScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.deposits,
-        name: 'deposits',
-        builder: (context, state) => const FixedDepositScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.savings,
-        name: 'savings',
-        builder: (context, state) => const SavingsHomeScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.openSavings,
-        name: 'openSavings',
-        builder: (context, state) => const OpenSavingsAccountScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.savingsGoals,
-        name: 'savingsGoals',
-        builder: (context, state) {
-          final accountId = state.extra is String ? state.extra as String : null;
-          return SavingsGoalsScreen(initialAccountId: accountId);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.createSavingsGoal,
-        name: 'createSavingsGoal',
-        builder: (context, state) {
-          final accountId = state.extra is String ? state.extra as String : null;
-          return CreateGoalScreen(preselectedAccountId: accountId);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.savingsGoalDetail,
-        name: 'savingsGoalDetail',
-        builder: (context, state) {
-          final goalId = state.pathParameters['goalId'] ?? '';
-          return SavingsGoalDetailScreen(goalId: goalId);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.autoSaveRules,
-        name: 'autoSaveRules',
-        builder: (context, state) => const AutoSaveRulesScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.upsertAutoSaveRule,
-        name: 'upsertAutoSaveRule',
-        builder: (context, state) {
-          final existing =
-              state.extra is AutoSaveRule ? state.extra as AutoSaveRule : null;
-          return UpsertAutoSaveRuleScreen(existingRule: existing);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.autoSaveHistory,
-        name: 'autoSaveHistory',
-        builder: (context, state) {
-          final ruleId = state.extra is String ? state.extra as String : null;
-          return AutoSaveHistoryScreen(ruleId: ruleId);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.savingsDetail,
-        name: 'savingsDetail',
-        builder: (context, state) {
-          final accountId = state.pathParameters['accountId'] ?? '';
-          return SavingsAccountDetailScreen(accountId: accountId);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.spending,
-        name: 'spending',
-        builder: (context, state) => const SpendingDashboardScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.manageCategories,
-        name: 'manageCategories',
-        builder: (context, state) => const ManageCategoriesScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.budgets,
-        name: 'budgets',
-        builder: (context, state) => const BudgetsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.budgetHistory,
-        name: 'budgetHistory',
-        builder: (context, state) {
-          final curr = state.extra is CurrencyCode
-              ? state.extra as CurrencyCode
-              : CurrencyCode.usd;
-          return BudgetHistoryScreen(initialCurrency: curr);
-        },
-      ),
-      GoRoute(
-        path: AppRoutes.notifications,
-        name: 'notifications',
-        builder: (context, state) => const NotificationCenterScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.pushPermission,
-        name: 'pushPermission',
-        builder: (context, state) => const PushPermissionScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.alertRules,
-        name: 'alertRules',
-        builder: (context, state) => const AlertRulesScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.security,
-        name: 'security',
-        builder: (context, state) => const SecurityCenterScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.securityChangePin,
-        name: 'securityChangePin',
-        builder: (context, state) => const ChangePinScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.securityChangePassword,
-        name: 'securityChangePassword',
-        builder: (context, state) => const ChangePasswordScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.securityForgotPin,
-        name: 'securityForgotPin',
-        builder: (context, state) => const ForgotPinScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.securityMfa,
-        name: 'securityMfa',
-        builder: (context, state) => const MfaManageScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.securityMfaSetup,
-        name: 'securityMfaSetup',
-        builder: (context, state) => const MfaSetupWizardScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.securityDevices,
-        name: 'securityDevices',
-        builder: (context, state) => const DevicesScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.securityLoginActivity,
-        name: 'securityLoginActivity',
-        builder: (context, state) => const LoginActivityScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.securityKyc,
-        name: 'securityKyc',
-        builder: (context, state) => const KycLimitsScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.securityKycWizard,
-        name: 'securityKycWizard',
-        builder: (context, state) => const KycWizardScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.securityKycAdmin,
-        name: 'securityKycAdmin',
-        builder: (context, state) => const KycAdminReviewScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.multiCurrency,
-        name: 'multiCurrency',
-        builder: (context, state) => const MultiCurrencyOverviewScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.currencyExchange,
-        name: 'currencyExchange',
-        builder: (context, state) => const CurrencyExchangeScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.internationalTransfer,
-        name: 'internationalTransfer',
-        builder: (context, state) => const InternationalTransferScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.internationalTransferWizard,
-        name: 'internationalTransferWizard',
-        builder: (context, state) => const InternationalTransferWizardScreen(),
-      ),
-      GoRoute(
-        path: AppRoutes.internationalTransferDetail,
-        name: 'internationalTransferDetail',
-        builder: (context, state) {
-          final id = state.pathParameters['id'] ?? '';
-          final extra = state.extra as InternationalTransfer?;
-          return InternationalTransferDetailScreen(transferId: id, initialTransfer: extra);
-        },
-      ),
+          GoRoute(
+            path: AppRoutes.profile,
+            name: 'profile',
+            builder: (context, state) => const ProfileHomeScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.profilePersonalInfo,
+            name: 'profilePersonalInfo',
+            builder: (context, state) => const PersonalInfoScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.profileHistory,
+            name: 'profileHistory',
+            builder: (context, state) => const ProfileHistoryScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.profileChangeRequests,
+            name: 'profileChangeRequests',
+            builder: (context, state) => const ChangeRequestStatusScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.profileRequestIdentityChange,
+            name: 'profileRequestIdentityChange',
+            builder: (context, state) => const IdentityChangeRequestScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.profileAccountInfo,
+            name: 'profileAccountInfo',
+            builder: (context, state) {
+              final accountId = state.extra is String
+                  ? state.extra as String
+                  : null;
+              return AccountInfoScreen(initialAccountId: accountId);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.accounts,
+            name: 'accounts',
+            builder: (context, state) => const AccountsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.openAccount,
+            name: 'openAccount',
+            builder: (context, state) => const OpenAccountScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.accountDetail,
+            name: 'accountDetail',
+            builder: (context, state) {
+              final id = state.pathParameters['id'] ?? '';
+              return AccountDetailScreen(accountId: id);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.settings,
+            name: 'settings',
+            builder: (context, state) => const SettingsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.changePin,
+            name: 'changePin',
+            builder: (context, state) =>
+                const PinSetupScreen(isChangeFlow: true),
+          ),
+          GoRoute(
+            path: AppRoutes.transfer,
+            name: 'transfer',
+            builder: (context, state) => const TransferScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.transferReview,
+            name: 'transferReview',
+            builder: (context, state) {
+              final args = state.extra;
+              if (args is! TransferReviewArgs) {
+                return const TransferScreen();
+              }
+              return TransferReviewScreen(args: args);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.transferReceipt,
+            name: 'transferReceipt',
+            builder: (context, state) {
+              final receipt = state.extra;
+              if (receipt is! TransferReceipt) {
+                return const DashboardScreen();
+              }
+              return TransferReceiptScreen(receipt: receipt);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.receiveQr,
+            name: 'receiveQr',
+            builder: (context, state) => const ReceiveQrScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.scanQr,
+            name: 'scanQr',
+            builder: (context, state) => const ScanQrScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.qrPayConfirm,
+            name: 'qrPayConfirm',
+            builder: (context, state) {
+              final args = state.extra;
+              if (args is! QrPayConfirmArgs) {
+                return const ScanQrScreen();
+              }
+              return QrPayConfirmScreen(args: args);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.qrLoginApprove,
+            name: 'qrLoginApprove',
+            builder: (context, state) {
+              final payload = state.extra;
+              if (payload is! QrLoginPayload) {
+                return const ScanQrScreen();
+              }
+              return QrLoginApproveScreen(payload: payload);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.history,
+            name: 'history',
+            builder: (context, state) => const TransactionHistoryScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.analytics,
+            name: 'analytics',
+            builder: (context, state) => const AnalyticsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.paymentHub,
+            name: 'paymentHub',
+            builder: (context, state) => const PaymentHubScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.phoneTopUp,
+            name: 'phoneTopUp',
+            builder: (context, state) => const PhoneTopUpScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.billPayment,
+            name: 'billPayment',
+            builder: (context, state) => const BillPaymentScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.paymentReceipt,
+            name: 'paymentReceipt',
+            builder: (context, state) {
+              final receipt = state.extra;
+              if (receipt is! PaymentReceipt) {
+                return const DashboardScreen();
+              }
+              return PaymentReceiptScreen(receipt: receipt);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.cards,
+            name: 'cards',
+            builder: (context, state) => const CardsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.support,
+            name: 'support',
+            builder: (context, state) => const SupportTicketsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.loans,
+            name: 'loans',
+            builder: (context, state) => const QuickLoanScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.quickCash,
+            name: 'quickCash',
+            builder: (context, state) => const QuickCashScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.deposits,
+            name: 'deposits',
+            builder: (context, state) => const FixedDepositScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.savings,
+            name: 'savings',
+            builder: (context, state) => const SavingsHomeScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.openSavings,
+            name: 'openSavings',
+            builder: (context, state) => const OpenSavingsAccountScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.savingsGoals,
+            name: 'savingsGoals',
+            builder: (context, state) {
+              final accountId = state.extra is String
+                  ? state.extra as String
+                  : null;
+              return SavingsGoalsScreen(initialAccountId: accountId);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.createSavingsGoal,
+            name: 'createSavingsGoal',
+            builder: (context, state) {
+              final accountId = state.extra is String
+                  ? state.extra as String
+                  : null;
+              return CreateGoalScreen(preselectedAccountId: accountId);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.savingsGoalDetail,
+            name: 'savingsGoalDetail',
+            builder: (context, state) {
+              final goalId = state.pathParameters['goalId'] ?? '';
+              return SavingsGoalDetailScreen(goalId: goalId);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.autoSaveRules,
+            name: 'autoSaveRules',
+            builder: (context, state) => const AutoSaveRulesScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.upsertAutoSaveRule,
+            name: 'upsertAutoSaveRule',
+            builder: (context, state) {
+              final existing = state.extra is AutoSaveRule
+                  ? state.extra as AutoSaveRule
+                  : null;
+              return UpsertAutoSaveRuleScreen(existingRule: existing);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.autoSaveHistory,
+            name: 'autoSaveHistory',
+            builder: (context, state) {
+              final ruleId = state.extra is String
+                  ? state.extra as String
+                  : null;
+              return AutoSaveHistoryScreen(ruleId: ruleId);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.savingsDetail,
+            name: 'savingsDetail',
+            builder: (context, state) {
+              final accountId = state.pathParameters['accountId'] ?? '';
+              return SavingsAccountDetailScreen(accountId: accountId);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.spending,
+            name: 'spending',
+            builder: (context, state) => const SpendingDashboardScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.manageCategories,
+            name: 'manageCategories',
+            builder: (context, state) => const ManageCategoriesScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.budgets,
+            name: 'budgets',
+            builder: (context, state) => const BudgetsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.budgetHistory,
+            name: 'budgetHistory',
+            builder: (context, state) {
+              final curr = state.extra is CurrencyCode
+                  ? state.extra as CurrencyCode
+                  : CurrencyCode.usd;
+              return BudgetHistoryScreen(initialCurrency: curr);
+            },
+          ),
+          GoRoute(
+            path: AppRoutes.notifications,
+            name: 'notifications',
+            builder: (context, state) => const NotificationCenterScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.pushPermission,
+            name: 'pushPermission',
+            builder: (context, state) => const PushPermissionScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.alertRules,
+            name: 'alertRules',
+            builder: (context, state) => const AlertRulesScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.security,
+            name: 'security',
+            builder: (context, state) => const SecurityCenterScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.securityChangePin,
+            name: 'securityChangePin',
+            builder: (context, state) => const ChangePinScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.securityChangePassword,
+            name: 'securityChangePassword',
+            builder: (context, state) => const ChangePasswordScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.securityForgotPin,
+            name: 'securityForgotPin',
+            builder: (context, state) => const ForgotPinScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.securityMfa,
+            name: 'securityMfa',
+            builder: (context, state) => const MfaManageScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.securityMfaSetup,
+            name: 'securityMfaSetup',
+            builder: (context, state) => const MfaSetupWizardScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.securityDevices,
+            name: 'securityDevices',
+            builder: (context, state) => const DevicesScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.securityLoginActivity,
+            name: 'securityLoginActivity',
+            builder: (context, state) => const LoginActivityScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.securityKyc,
+            name: 'securityKyc',
+            builder: (context, state) => const KycLimitsScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.securityKycWizard,
+            name: 'securityKycWizard',
+            builder: (context, state) => const KycWizardScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.securityKycAdmin,
+            name: 'securityKycAdmin',
+            builder: (context, state) => const KycAdminReviewScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.multiCurrency,
+            name: 'multiCurrency',
+            builder: (context, state) => const MultiCurrencyOverviewScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.currencyExchange,
+            name: 'currencyExchange',
+            builder: (context, state) => const CurrencyExchangeScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.internationalTransfer,
+            name: 'internationalTransfer',
+            builder: (context, state) => const InternationalTransferScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.internationalTransferWizard,
+            name: 'internationalTransferWizard',
+            builder: (context, state) =>
+                const InternationalTransferWizardScreen(),
+          ),
+          GoRoute(
+            path: AppRoutes.internationalTransferDetail,
+            name: 'internationalTransferDetail',
+            builder: (context, state) {
+              final id = state.pathParameters['id'] ?? '';
+              final extra = state.extra as InternationalTransfer?;
+              return InternationalTransferDetailScreen(
+                transferId: id,
+                initialTransfer: extra,
+              );
+            },
+          ),
         ],
       ),
     ],

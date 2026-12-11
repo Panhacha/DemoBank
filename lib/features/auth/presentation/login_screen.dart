@@ -43,7 +43,9 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
 
     final l10n = AppLocalizations.of(context);
     try {
-      await ref.read(authControllerProvider.notifier).signIn(
+      await ref
+          .read(authControllerProvider.notifier)
+          .signIn(
             email: _emailController.text,
             password: _passwordController.text,
           );
@@ -71,66 +73,82 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     final supabaseState = ref.watch(supabaseInitStateProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.appTitle),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: SegmentedButton<String>(
-              showSelectedIcon: false,
-              segments: const [
-                ButtonSegment(value: 'en', label: Text('EN')),
-                ButtonSegment(value: 'km', label: Text('ខ្មែរ')),
-              ],
-              selected: {currentLocale.languageCode},
-              onSelectionChanged: (selected) {
-                ref
-                    .read(localeProvider.notifier)
-                    .setLocale(Locale(selected.first));
-              },
-            ),
-          ),
-        ],
-      ),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
+              constraints: const BoxConstraints(maxWidth: 420),
               child: Form(
                 key: _formKey,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(20),
-                        child: Image.asset(
-                          'assets/images/bank_logo.png',
-                          width: 72,
-                          height: 72,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => Icon(
-                            Icons.account_balance_outlined,
-                            size: 48,
-                            color: colorScheme.primary,
+                    Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(13),
+                          child: Image.asset(
+                            'assets/images/bank_logo.png',
+                            width: 42,
+                            height: 42,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: colorScheme.surfaceContainerHighest,
+                                borderRadius: BorderRadius.circular(13),
+                              ),
+                              child: Icon(
+                                Icons.account_balance_outlined,
+                                color: colorScheme.onSurface,
+                              ),
+                            ),
                           ),
                         ),
-                      ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            l10n.appTitle,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                        ),
+                        SegmentedButton<String>(
+                          showSelectedIcon: false,
+                          segments: const [
+                            ButtonSegment(value: 'en', label: Text('EN')),
+                            ButtonSegment(value: 'km', label: Text('ខ្មែរ')),
+                          ],
+                          selected: {currentLocale.languageCode},
+                          onSelectionChanged: (selected) {
+                            ref
+                                .read(localeProvider.notifier)
+                                .setLocale(Locale(selected.first));
+                          },
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 56),
                     Text(
                       l10n.loginTitle,
                       style: theme.textTheme.headlineMedium?.copyWith(
+                        fontSize: 36,
+                        height: 1.08,
                         fontWeight: FontWeight.w700,
+                        letterSpacing: -1.1,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 10),
                     Text(
                       l10n.loginSubtitle,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: colorScheme.onSurfaceVariant,
+                        fontSize: 16,
+                        height: 1.45,
                       ),
                     ),
                     if (!AppConfig.allowAnyLogin &&
@@ -153,31 +171,41 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     Builder(
                       builder: (context) {
                         final kickedReason = ref.watch(kickedOutNoticeProvider);
-                        if (kickedReason == null) return const SizedBox.shrink();
+                        if (kickedReason == null) {
+                          return const SizedBox.shrink();
+                        }
                         final isKm =
-                            Localizations.localeOf(context).languageCode == 'km';
+                            Localizations.localeOf(context).languageCode ==
+                            'km';
                         final msg = kickedReason == 'DEVICE_BLOCKED'
                             ? (isKm
-                                ? 'ឧបករណ៍នេះត្រូវបានបិទដោយម្ចាស់គណនី។'
-                                : 'This device has been blocked by the account owner.')
+                                  ? 'ឧបករណ៍នេះត្រូវបានបិទដោយម្ចាស់គណនី។'
+                                  : 'This device has been blocked by the account owner.')
                             : (isKm
-                                ? 'គណនីរបស់អ្នកត្រូវបានចូលប្រើនៅលើឧបករណ៍ផ្សេង។ ឧបករណ៍នេះត្រូវបានចាកចេញដោយស្វ័យប្រវត្តិ (1 គណនី = 1 ឧបករណ៍)។'
-                                : 'Your account was signed in on another device. This device was signed out automatically (1 account = 1 device).');
+                                  ? 'គណនីរបស់អ្នកត្រូវបានចូលប្រើនៅលើឧបករណ៍ផ្សេង។ ឧបករណ៍នេះត្រូវបានចាកចេញដោយស្វ័យប្រវត្តិ (1 គណនី = 1 ឧបករណ៍)។'
+                                  : 'Your account was signed in on another device. This device was signed out automatically (1 account = 1 device).');
                         return Padding(
                           padding: const EdgeInsets.only(top: 16),
                           child: _ErrorBanner(message: msg),
                         );
                       },
                     ),
-                    const SizedBox(height: 24),
+                    const SizedBox(height: 36),
                     TextFormField(
                       controller: _emailController,
                       keyboardType: TextInputType.text,
                       textInputAction: TextInputAction.next,
-                      autofillHints: const [AutofillHints.username, AutofillHints.email],
+                      autofillHints: const [
+                        AutofillHints.username,
+                        AutofillHints.email,
+                      ],
                       decoration: InputDecoration(
                         labelText: l10n.phoneOrEmailLabel,
-                        prefixIcon: const Icon(Icons.person_outline),
+                        prefixIcon: const Icon(Icons.person_outline_rounded),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 19,
+                        ),
                       ),
                       validator: AppConfig.allowAnyLogin
                           ? null
@@ -196,7 +224,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                       onFieldSubmitted: (_) => _submit(),
                       decoration: InputDecoration(
                         labelText: l10n.passwordLabel,
-                        prefixIcon: const Icon(Icons.lock_outline),
+                        prefixIcon: const Icon(Icons.lock_outline_rounded),
                         suffixIcon: IconButton(
                           onPressed: () {
                             setState(
@@ -208,6 +236,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                                 ? Icons.visibility_outlined
                                 : Icons.visibility_off_outlined,
                           ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 19,
                         ),
                       ),
                       validator: AppConfig.allowAnyLogin
@@ -222,9 +254,25 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                               return null;
                             },
                     ),
-                    const SizedBox(height: 24),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton(
+                        onPressed: _isSubmitting
+                            ? null
+                            : () => context.go(AppRoutes.passwordResetDemo),
+                        child: Text(
+                          currentLocale.languageCode == 'km'
+                              ? 'ភ្លេចពាក្យសម្ងាត់?'
+                              : 'Forgot password?',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 20),
                     FilledButton(
                       onPressed: _isSubmitting ? null : _submit,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(56),
+                      ),
                       child: _isSubmitting
                           ? const SizedBox(
                               width: 20,
@@ -240,7 +288,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           : () => ref
                               .read(authControllerProvider.notifier)
                               .continueAsDemo(),
-                      icon: const Icon(Icons.flash_on_rounded, size: 18),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(54),
+                      ),
+                      icon: const Icon(Icons.bolt_rounded, size: 18),
                       label: Text(
                         currentLocale.languageCode == 'km'
                             ? 'ចូលប្រើប្រាស់ភ្លាមៗ (មិនបាច់ប្រើលេខសម្ងាត់)'
@@ -339,4 +390,3 @@ class _WarningBanner extends StatelessWidget {
     );
   }
 }
-

@@ -15,6 +15,8 @@ A production-grade, portfolio-ready Flutter mobile banking application with a Su
 
 - 🔐 **Hardened Authentication & Security:**
   - Email/password authentication via Supabase Auth with custom fallback dev bypass (`allowAnyLogin`).
+  - Bilingual welcome and simplified name/email/phone/password registration with a fixed demo SMS OTP; no SMS is sent and the phone number is not verified by a provider.
+  - Demo password-reset flow is UI-only and does not change a real account password.
   - Salted bcrypt/pgcrypto 6-digit PIN verification inside Postgres `SECURITY DEFINER` functions.
   - Automatic lock screen after 30 seconds of inactivity or app switching with Biometric (Fingerprint / Face ID) unlock.
   - Balances and transaction history are strictly read-only for clients via PostgreSQL Row Level Security (RLS).
@@ -71,7 +73,7 @@ lib/
 │   └── utils/               # Precision Money value object (integer minor units)
 ├── features/
 │   ├── analytics/           # Spending charts (fl_chart) & financial metrics
-│   ├── auth/                # Supabase auth, 6-digit PIN setup, lock & biometric screen
+│   ├── auth/                # Welcome, Supabase auth, demo SMS OTP registration, PIN, lock & biometric screen
 │   ├── dashboard/           # Home screen, balance card, and recent transactions
 │   ├── history/             # Transaction history, search, filters & receipt details
 │   ├── khqr/                # EMVCo TLV codec, CRC-16, Receive QR, & Scanner

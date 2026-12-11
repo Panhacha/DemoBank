@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:demo_bank_app/core/router/app_router.dart';
 import 'package:demo_bank_app/features/auth/domain/auth_failure.dart';
 import 'package:demo_bank_app/features/auth/presentation/auth_providers.dart';
@@ -15,15 +17,24 @@ class RegisterScreen extends ConsumerStatefulWidget {
 }
 
 class _RegisterScreenState extends ConsumerState<RegisterScreen> {
+  static const _demoOtp = '246810';
+
   final _formKey = GlobalKey<FormState>();
   final _fullNameController = TextEditingController();
   final _phoneController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
+  final _otpController = TextEditingController();
 
   bool _obscurePassword = true;
   bool _isSubmitting = false;
+  bool _otpSent = false;
+  bool _otpVerified = false;
+  bool _termsAccepted = false;
+  int _otpAttempts = 0;
+  int _secondsRemaining = 60;
+  Timer? _otpTimer;
   String? _errorMessage;
   String? _infoMessage;
 
@@ -34,10 +45,109 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
+    _otpController.dispose();
+    _otpTimer?.cancel();
     super.dispose();
   }
 
+  String _copy(String km, String en) =>
+      Localizations.localeOf(context).languageCode == 'km' ? km : en;
+
+  void _startOtpTimer() {
+    _otpTimer?.cancel();
+    setState(() => _secondsRemaining = 60);
+    _otpTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_secondsRemaining <= 1) {
+        timer.cancel();
+        setState(() => _secondsRemaining = 0);
+      } else {
+        setState(() => _secondsRemaining--);
+      }
+    });
+  }
+
+  void _sendDemoOtp() {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _errorMessage = null;
+      _infoMessage = null;
+      _otpSent = true;
+      _otpVerified = false;
+      _otpAttempts = 0;
+      _otpController.clear();
+    });
+    _startOtpTimer();
+  }
+
+  void _resendDemoOtp() {
+    setState(() {
+      _otpController.clear();
+      _otpAttempts = 0;
+      _otpSent = true;
+      _otpVerified = false;
+      _errorMessage = null;
+    });
+    _startOtpTimer();
+  }
+
+  void _verifyDemoOtp() {
+    if (_secondsRemaining == 0) {
+      setState(() {
+        _errorMessage = _copy(
+          'លេខកូដបានផុតកំណត់។ សូមផ្ញើម្ដងទៀត។',
+          'Code expired. Request a new code.',
+        );
+      });
+      return;
+    }
+    if (_otpController.text.trim() != _demoOtp) {
+      _otpAttempts++;
+      setState(() {
+        _errorMessage = _otpAttempts >= 3
+            ? _copy(
+                'សាកល្បងអស់ចំនួនកំណត់។ សូមផ្ញើលេខកូដថ្មី។',
+                'Attempt limit reached. Request a new code.',
+              )
+            : _copy('លេខកូដមិនត្រឹមត្រូវទេ។', 'Incorrect demo code.');
+        if (_otpAttempts >= 3) {
+          _otpTimer?.cancel();
+          _otpSent = false;
+          _secondsRemaining = 0;
+          _otpController.clear();
+        }
+      });
+      return;
+    }
+    _otpTimer?.cancel();
+    setState(() {
+      _otpVerified = true;
+      _errorMessage = null;
+    });
+  }
+
   Future<void> _submit() async {
+    if (!_otpVerified) {
+      setState(() {
+        _errorMessage = _copy(
+          'សូមផ្ទៀងផ្ទាត់លេខកូដ SMS Demo ជាមុនសិន។',
+          'Verify the demo SMS code before creating the account.',
+        );
+      });
+      return;
+    }
+    if (!_termsAccepted) {
+      setState(() {
+        _errorMessage = _copy(
+          'សូមយល់ព្រមលើលក្ខខណ្ឌ Demo ជាមុនសិន។',
+          'Accept the demo terms before creating the account.',
+        );
+      });
+      return;
+    }
     if (!_formKey.currentState!.validate()) return;
 
     setState(() {
@@ -48,7 +158,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
 
     final l10n = AppLocalizations.of(context);
     try {
-      final result = await ref.read(authControllerProvider.notifier).signUp(
+      final result = await ref
+          .read(authControllerProvider.notifier)
+          .signUp(
             email: _emailController.text,
             password: _passwordController.text,
             fullName: _fullNameController.text,
@@ -79,9 +191,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final colorScheme = theme.colorScheme;
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.registerTitle),
-      ),
+      appBar: AppBar(title: Text(l10n.registerTitle)),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -149,10 +259,33 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                       controller: _phoneController,
                       keyboardType: TextInputType.phone,
                       textInputAction: TextInputAction.next,
+                      onChanged: (_) {
+                        if (_otpSent || _otpVerified) {
+                          _otpTimer?.cancel();
+                          setState(() {
+                            _otpSent = false;
+                            _otpVerified = false;
+                            _otpAttempts = 0;
+                            _secondsRemaining = 60;
+                            _otpController.clear();
+                          });
+                        }
+                      },
                       decoration: InputDecoration(
-                        labelText: l10n.phoneLabel,
+                        labelText: _copy('លេខទូរស័ព្ទ', 'Phone Number'),
                         prefixIcon: const Icon(Icons.phone_outlined),
                       ),
+                      validator: (value) {
+                        final phone = value?.trim() ?? '';
+                        if (phone.isEmpty) return l10n.validationRequired;
+                        if (!RegExp(r'^\+?\d[\d\s-]{7,14}$').hasMatch(phone)) {
+                          return _copy(
+                            'លេខទូរស័ព្ទមិនត្រឹមត្រូវទេ។',
+                            'Enter a valid phone number.',
+                          );
+                        }
+                        return null;
+                      },
                     ),
                     const SizedBox(height: 16),
                     TextFormField(
@@ -202,7 +335,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         if (!eval.isValid) {
                           final isKm =
                               Localizations.localeOf(context).languageCode ==
-                                  'km';
+                              'km';
                           return eval.localizedFeedback(isKm: isKm);
                         }
                         return null;
@@ -217,16 +350,20 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           );
                           final isKm =
                               Localizations.localeOf(context).languageCode ==
-                                  'km';
+                              'km';
                           final barColor = switch (eval.level) {
-                            PasswordStrengthLevel.weak =>
-                              const Color(0xFFEF4444),
-                            PasswordStrengthLevel.fair =>
-                              const Color(0xFFF59E0B),
-                            PasswordStrengthLevel.good =>
-                              const Color(0xFF3B82F6),
-                            PasswordStrengthLevel.strong =>
-                              const Color(0xFF10B981),
+                            PasswordStrengthLevel.weak => const Color(
+                              0xFFEF4444,
+                            ),
+                            PasswordStrengthLevel.fair => const Color(
+                              0xFFF59E0B,
+                            ),
+                            PasswordStrengthLevel.good => const Color(
+                              0xFF3B82F6,
+                            ),
+                            PasswordStrengthLevel.strong => const Color(
+                              0xFF10B981,
+                            ),
                           };
                           return Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,8 +379,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                                           color: i <= eval.score
                                               ? barColor
                                               : colorScheme.outlineVariant,
-                                          borderRadius:
-                                              BorderRadius.circular(4),
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -282,9 +420,120 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         return null;
                       },
                     ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: colorScheme.secondaryContainer,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        _copy(
+                          'SMS នេះជាការសាកល្បងប៉ុណ្ណោះ។ មិនមានសារពិតត្រូវបានផ្ញើ ឬលេខទូរស័ព្ទត្រូវបានផ្ទៀងផ្ទាត់ទៅ server ទេ។',
+                          'Demo SMS only. No real message is sent and the phone number is not verified by a server.',
+                        ),
+                        style: TextStyle(
+                          color: colorScheme.onSecondaryContainer,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    if (!_otpSent || (_secondsRemaining == 0 && !_otpVerified))
+                      OutlinedButton.icon(
+                        onPressed: _isSubmitting
+                            ? null
+                            : _otpSent
+                            ? _resendDemoOtp
+                            : _sendDemoOtp,
+                        icon: const Icon(Icons.sms_outlined),
+                        label: Text(
+                          _otpSent
+                              ? _copy('ផ្ញើកូដម្ដងទៀត', 'Resend demo code')
+                              : _copy(
+                                  'ផ្ញើ SMS OTP Demo',
+                                  'Send demo SMS code',
+                                ),
+                        ),
+                      ),
+                    if (_otpSent) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        _copy('កូដសាកល្បង៖ $_demoOtp', 'Demo code: $_demoOtp'),
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      TextFormField(
+                        key: const ValueKey('registration-demo-otp'),
+                        controller: _otpController,
+                        keyboardType: TextInputType.number,
+                        maxLength: 6,
+                        readOnly: _otpVerified,
+                        decoration: InputDecoration(
+                          labelText: _copy(
+                            'បញ្ចូលលេខកូដ ៦ ខ្ទង់',
+                            'Enter 6-digit code',
+                          ),
+                          prefixIcon: const Icon(Icons.verified_user_outlined),
+                          counterText: '',
+                        ),
+                        validator: (value) {
+                          if (!_otpVerified &&
+                              (value == null ||
+                                  !RegExp(r'^\d{6}$').hasMatch(value.trim()))) {
+                            return _copy(
+                              'លេខកូដត្រូវមាន ៦ ខ្ទង់។',
+                              'Enter the 6-digit code.',
+                            );
+                          }
+                          return null;
+                        },
+                      ),
+                      if (_otpVerified)
+                        Text(
+                          _copy(
+                            'បានផ្ទៀងផ្ទាត់ក្នុង Demo ប៉ុណ្ណោះ',
+                            'Verified in demo mode only',
+                          ),
+                          style: TextStyle(color: colorScheme.primary),
+                        )
+                      else ...[
+                        Text(
+                          _secondsRemaining > 0
+                              ? _copy(
+                                  'កូដផុតកំណត់ក្នុង $_secondsRemaining វិនាទី',
+                                  'Code expires in $_secondsRemaining seconds',
+                                )
+                              : _copy('កូដបានផុតកំណត់', 'Code expired'),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          onPressed: _isSubmitting ? null : _verifyDemoOtp,
+                          child: Text(_copy('ផ្ទៀងផ្ទាត់កូដ', 'Verify code')),
+                        ),
+                      ],
+                    ],
+                    CheckboxListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _termsAccepted,
+                      onChanged: _isSubmitting
+                          ? null
+                          : (value) =>
+                                setState(() => _termsAccepted = value ?? false),
+                      title: Text(
+                        _copy(
+                          'ខ្ញុំយល់ព្រមលើលក្ខខណ្ឌ Demo Bank',
+                          'I agree to the Demo Bank terms',
+                        ),
+                      ),
+                    ),
                     const SizedBox(height: 24),
                     FilledButton(
-                      onPressed: _isSubmitting ? null : _submit,
+                      onPressed:
+                          _isSubmitting || !_otpVerified || !_termsAccepted
+                          ? null
+                          : _submit,
                       child: _isSubmitting
                           ? const SizedBox(
                               width: 20,
@@ -317,4 +566,3 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     );
   }
 }
-

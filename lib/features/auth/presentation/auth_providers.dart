@@ -14,30 +14,19 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-enum AuthFlowStatus {
-  unauthenticated,
-  needsPinSetup,
-  locked,
-  authenticated,
-}
+enum AuthFlowStatus { unauthenticated, needsPinSetup, locked, authenticated }
 
 class AuthStateSnapshot {
-  const AuthStateSnapshot({
-    required this.status,
-    this.profile,
-  });
+  const AuthStateSnapshot({required this.status, this.profile});
 
   const AuthStateSnapshot.unauthenticated()
-      : status = AuthFlowStatus.unauthenticated,
-        profile = null;
+    : status = AuthFlowStatus.unauthenticated,
+      profile = null;
 
   final AuthFlowStatus status;
   final UserProfile? profile;
 
-  AuthStateSnapshot copyWith({
-    AuthFlowStatus? status,
-    UserProfile? profile,
-  }) {
+  AuthStateSnapshot copyWith({AuthFlowStatus? status, UserProfile? profile}) {
     return AuthStateSnapshot(
       status: status ?? this.status,
       profile: profile ?? this.profile,
@@ -83,12 +72,12 @@ class BiometricEnabledNotifier extends AsyncNotifier<bool> {
 
 final biometricEnabledProvider =
     AsyncNotifierProvider<BiometricEnabledNotifier, bool>(
-  BiometricEnabledNotifier.new,
-);
+      BiometricEnabledNotifier.new,
+    );
 
 /// Controls whether launching the app without a signed-in session enters
-/// the pre-seeded Demo Account directly instead of blocking on LoginScreen.
-final instantDemoLaunchProvider = Provider<bool>((ref) => true);
+/// the pre-seeded Demo Account instead of showing the welcome screen.
+final instantDemoLaunchProvider = Provider<bool>((ref) => false);
 
 /// Minimum display duration for the branded Bank Logo splash screen.
 final splashDurationProvider = Provider<Duration>(
@@ -216,21 +205,17 @@ class AuthController extends AsyncNotifier<AuthStateSnapshot> {
     }
 
     final currentStatus = state.asData?.value.status;
-    final nextStatus = unlockIfHasPin ||
+    final nextStatus =
+        unlockIfHasPin ||
             currentStatus == AuthFlowStatus.authenticated ||
             currentStatus == AuthFlowStatus.needsPinSetup
         ? AuthFlowStatus.authenticated
         : AuthFlowStatus.locked;
 
-    state = AsyncData(
-      AuthStateSnapshot(status: nextStatus, profile: profile),
-    );
+    state = AsyncData(AuthStateSnapshot(status: nextStatus, profile: profile));
   }
 
-  Future<void> signIn({
-    required String email,
-    required String password,
-  }) async {
+  Future<void> signIn({required String email, required String password}) async {
     _explicitlySignedOut = false;
     final repo = ref.read(authRepositoryProvider);
     final supportsBypass =
@@ -238,7 +223,8 @@ class AuthController extends AsyncNotifier<AuthStateSnapshot> {
 
     if (AppConfig.allowAnyLogin && supportsBypass) {
       final trimmedEmail = email.trim();
-      final canTrySupabase = repo is SupabaseAuthRepository &&
+      final canTrySupabase =
+          repo is SupabaseAuthRepository &&
           trimmedEmail.contains('@') &&
           password.length >= 6;
       if (canTrySupabase) {
@@ -327,10 +313,7 @@ class AuthController extends AsyncNotifier<AuthStateSnapshot> {
     String? language,
   }) async {
     final repo = _activeAuthRepo;
-    await repo.updateProfile(
-      fullName: fullName,
-      language: language,
-    );
+    await repo.updateProfile(fullName: fullName, language: language);
     await refreshProfile(unlockIfHasPin: false);
   }
 
@@ -380,13 +363,13 @@ class AuthController extends AsyncNotifier<AuthStateSnapshot> {
     }
     final current = state.asData?.value;
     if (current != null) {
-      state = AsyncData(
-        current.copyWith(status: AuthFlowStatus.authenticated),
-      );
+      state = AsyncData(current.copyWith(status: AuthFlowStatus.authenticated));
     }
   }
 
-  Future<String?> authorizeTransferWithBiometrics(String localizedReason) async {
+  Future<String?> authorizeTransferWithBiometrics(
+    String localizedReason,
+  ) async {
     final bioService = ref.read(biometricServiceProvider);
     final storage = ref.read(secureStorageProvider);
     final cachedPin = await storage.read(kBiometricCachedPinKey);
@@ -395,7 +378,9 @@ class AuthController extends AsyncNotifier<AuthStateSnapshot> {
     }
     _isBiometricPromptActive = true;
     try {
-      final ok = await bioService.authenticate(localizedReason: localizedReason);
+      final ok = await bioService.authenticate(
+        localizedReason: localizedReason,
+      );
       return ok ? cachedPin : null;
     } finally {
       _isBiometricPromptActive = false;
@@ -407,7 +392,9 @@ class AuthController extends AsyncNotifier<AuthStateSnapshot> {
     final bioService = ref.read(biometricServiceProvider);
     _isBiometricPromptActive = true;
     try {
-      final ok = await bioService.authenticate(localizedReason: localizedReason);
+      final ok = await bioService.authenticate(
+        localizedReason: localizedReason,
+      );
       if (ok) {
         final current = state.asData?.value;
         if (current != null) {
@@ -464,8 +451,8 @@ class AuthController extends AsyncNotifier<AuthStateSnapshot> {
 
 final authControllerProvider =
     AsyncNotifierProvider<AuthController, AuthStateSnapshot>(
-  AuthController.new,
-);
+      AuthController.new,
+    );
 
 /// Bridges Riverpod auth state & splash readiness changes into [GoRouter.refreshListenable].
 class RouterRefreshNotifier extends ChangeNotifier {
@@ -490,4 +477,3 @@ class RouterRefreshNotifier extends ChangeNotifier {
     super.dispose();
   }
 }
-

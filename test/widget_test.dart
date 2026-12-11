@@ -53,7 +53,10 @@ class _FakeAuthRepository implements AuthRepository {
   Future<UserProfile?> fetchProfile() async => _profile;
 
   @override
-  Future<void> updateProfile({required String fullName, String? language}) async {
+  Future<void> updateProfile({
+    required String fullName,
+    String? language,
+  }) async {
     _profile = _profile?.copyWith(fullName: fullName, language: language);
   }
 
@@ -98,53 +101,59 @@ class _FakeAuthRepository implements AuthRepository {
 }
 
 void main() {
-  testWidgets('Instant launch shows Bank Logo splash then enters Home without password', (
-    WidgetTester tester,
-  ) async {
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          secureStorageProvider.overrideWithValue(_InMemorySecureStorage()),
-          biometricServiceProvider.overrideWithValue(_FakeBiometricService()),
-        ],
-        child: const DemoBankApp(),
-      ),
-    );
-    await tester.pump();
-    expect(find.text('Demo Bank'), findsOneWidget);
+  testWidgets(
+    'Instant launch shows Bank Logo splash then enters Home without password',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            instantDemoLaunchProvider.overrideWithValue(true),
+            secureStorageProvider.overrideWithValue(_InMemorySecureStorage()),
+            biometricServiceProvider.overrideWithValue(_FakeBiometricService()),
+          ],
+          child: const DemoBankApp(),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Demo Bank'), findsOneWidget);
 
-    await tester.pump(const Duration(milliseconds: 1600));
-    await tester.pumpAndSettle();
-    expect(find.textContaining('Hello,'), findsOneWidget);
-  });
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Hello,'), findsOneWidget);
+    },
+  );
 
-  testWidgets('Login screen switches EN/KM when explicit login mode is active', (
-    WidgetTester tester,
-  ) async {
-    final repo = _FakeAuthRepository();
+  testWidgets(
+    'Login screen switches EN/KM when explicit login mode is active',
+    (WidgetTester tester) async {
+      final repo = _FakeAuthRepository();
 
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          instantDemoLaunchProvider.overrideWithValue(false),
-          splashDurationProvider.overrideWithValue(Duration.zero),
-          authRepositoryProvider.overrideWithValue(repo),
-          secureStorageProvider.overrideWithValue(_InMemorySecureStorage()),
-          biometricServiceProvider.overrideWithValue(_FakeBiometricService()),
-        ],
-        child: const DemoBankApp(),
-      ),
-    );
-    await tester.pumpAndSettle();
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            instantDemoLaunchProvider.overrideWithValue(false),
+            splashDurationProvider.overrideWithValue(Duration.zero),
+            authRepositoryProvider.overrideWithValue(repo),
+            secureStorageProvider.overrideWithValue(_InMemorySecureStorage()),
+            biometricServiceProvider.overrideWithValue(_FakeBiometricService()),
+          ],
+          child: const DemoBankApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
 
-    expect(find.text('Welcome Back'), findsOneWidget);
+      await tester.ensureVisible(find.text('Sign In'));
+      await tester.tap(find.text('Sign In'));
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome Back'), findsOneWidget);
 
-    await tester.tap(find.text('ខ្មែរ'));
-    await tester.pumpAndSettle();
-    expect(find.text('សូមស្វាគមន៍'), findsOneWidget);
+      await tester.tap(find.text('ខ្មែរ'));
+      await tester.pumpAndSettle();
+      expect(find.text('សូមស្វាគមន៍'), findsOneWidget);
 
-    await tester.tap(find.text('EN'));
-    await tester.pumpAndSettle();
-    expect(find.text('Welcome Back'), findsOneWidget);
-  });
+      await tester.tap(find.text('EN'));
+      await tester.pumpAndSettle();
+      expect(find.text('Welcome Back'), findsOneWidget);
+    },
+  );
 }
