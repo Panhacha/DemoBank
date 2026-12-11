@@ -124,7 +124,7 @@ void main() {
   );
 
   testWidgets(
-    'Login screen switches EN/KM when explicit login mode is active',
+    'Login screen shows branded sign-in without social login or language toggle',
     (WidgetTester tester) async {
       final repo = _FakeAuthRepository();
 
@@ -146,14 +146,12 @@ void main() {
       await tester.tap(find.text('Sign In'));
       await tester.pumpAndSettle();
       expect(find.text('Welcome Back'), findsOneWidget);
-
-      await tester.tap(find.text('ខ្មែរ'));
-      await tester.pumpAndSettle();
-      expect(find.text('សូមស្វាគមន៍'), findsOneWidget);
-
-      await tester.tap(find.text('EN'));
-      await tester.pumpAndSettle();
-      expect(find.text('Welcome Back'), findsOneWidget);
+      expect(find.text('Phone Number or Email'), findsOneWidget);
+      expect(find.text('Password'), findsOneWidget);
+      expect(find.text('Forgot password?'), findsOneWidget);
+      expect(find.text('Try demo mode'), findsOneWidget);
+      expect(find.text('ខ្មែរ'), findsNothing);
+      expect(find.text('Continue with'), findsNothing);
     },
   );
 }

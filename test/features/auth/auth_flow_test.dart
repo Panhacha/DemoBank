@@ -141,7 +141,7 @@ Future<void> _enterPin(WidgetTester tester, String pin) async {
 }
 
 void main() {
-  testWidgets('Sign up -> create 6-digit PIN -> reach authenticated home', (
+  testWidgets('Sign up without demo OTP -> create PIN -> reach home', (
     WidgetTester tester,
   ) async {
     tester.view.physicalSize = const Size(1080, 2340);
@@ -178,29 +178,9 @@ void main() {
     await tester.enterText(fields.at(3), 'secret123');
     await tester.enterText(fields.at(4), 'secret123');
 
-    final sendCodeBtn = find.text('Send demo SMS code');
-    await tester.ensureVisible(sendCodeBtn);
-    await tester.tap(sendCodeBtn);
-    await tester.pump();
-
-    await tester.enterText(
-      find.byKey(const ValueKey('registration-demo-otp')),
-      '000000',
-    );
-    await tester.tap(find.text('Verify code'));
-    await tester.pump();
-    expect(find.text('Incorrect demo code.'), findsOneWidget);
-
-    await tester.enterText(
-      find.byKey(const ValueKey('registration-demo-otp')),
-      '246810',
-    );
-    await tester.tap(find.text('Verify code'));
-    await tester.pump();
-    expect(find.text('Verified in demo mode only'), findsOneWidget);
-
-    await tester.tap(find.text('I agree to the Demo Bank terms'));
-    await tester.pump();
+    expect(find.text('Send demo SMS code'), findsNothing);
+    expect(find.byKey(const ValueKey('registration-demo-otp')), findsNothing);
+    expect(find.text('I agree to the Demo Bank terms'), findsNothing);
     final submitBtn = find.widgetWithText(FilledButton, 'Create Account');
     await tester.ensureVisible(submitBtn);
     await tester.tap(submitBtn);

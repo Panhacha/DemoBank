@@ -21,7 +21,7 @@ class DemoBankWelcomeScreen extends ConsumerWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF071A21), Color(0xFF0D3037), Color(0xFF07151D)],
+            colors: [Color(0xFF000000), Color(0xFF101014), Color(0xFF000000)],
           ),
         ),
         child: SafeArea(
